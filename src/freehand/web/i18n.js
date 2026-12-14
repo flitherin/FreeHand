@@ -254,9 +254,33 @@
     [/^(\d+) files? changed$/, "$1 个文件有改动"], [/^(\d+) files?$/, "$1 个文件"],
     [/^Show (\d+) more$/, "再显示 $1 个"], [/^(\d+)m$/, "$1 分钟"], [/^(\d+)h$/, "$1 小时"],
   ];
-  const translate = (source) => {
+  const russian = window.freehandRussian || {};
+  const ruPatterns = [
+    [/^Show (\d+) more$/, "Показать ещё $1"], [/^Show (\d+) more projects?$/, "Показать ещё проектов — $1"],
+    [/^Worked for (.+)$/, "Время работы $1"], [/^Changes since “(.+)”$/, "Изменения после «$1»"],
+    [/^Retrying in (\d+)s$/, "Повтор через $1 с"], [/^Reconnecting (\d+\/\d+)$/, "Подключение $1"],
+    [/^Retrying request (\d+\/\d+)$/, "Повтор запроса $1"], [/^Retrying empty reply (.+)$/, "Повтор после сбоя $1"],
+    [/^(\d+) files? changed$/, "Изменено файлов — $1"], [/^(\d+) files?$/, "Файлов — $1"],
+    [/^(\d+) commands?$/, "Команд — $1"], [/^Ran (\d+) commands?$/, "Выполнено команд — $1"],
+    [/^(\d+) models?$/, "Моделей — $1"], [/^(\d+) messages?$/, "Сообщений — $1"],
+    [/^Menu of (.+)$/, "Меню · $1"], [/^More for (.+)$/, "Действия · $1"],
+    [/^Model (\d+)$/, "Модель $1"], [/^Remove (.+)\?$/, "Удалить $1?"], [/^Use “(.+)”$/, "Выбрать «$1»"],
+    [/^(.+) added$/, "Добавлено · $1"], [/^(.+) removed$/, "Удалено · $1"],
+    [/^(\d+)m$/, "$1 мин"], [/^(\d+)h$/, "$1 ч"], [/^(\d+)d$/, "$1 д"],
+    [/^New conversations will use (.+)$/, "Модель для новых чатов · $1"],
+    [/^(.+) saved; new conversations will use it$/, "$1 сохранено для новых чатов"],
+  ];
+  const translate = (source, locale = language) => {
     const key = source.trim();
-    if (zh[key]) return zh[key];
+    if (locale === "ru") {
+      if (Object.hasOwn(russian, key)) return russian[key];
+      const shortcut = key.match(/^(.+?) (\([^)]+\))$/);
+      if (shortcut && Object.hasOwn(russian, shortcut[1])) return russian[shortcut[1]] + " " + shortcut[2];
+      for (const [pattern, target] of ruPatterns) if (pattern.test(key)) return key.replace(pattern, target);
+      return null;
+    }
+    if (locale !== "zh") return null;
+    if (Object.hasOwn(zh, key)) return zh[key];
     for (const [re, to] of patterns) if (re.test(key)) return key.replace(re, to);
     return null;
   };
@@ -522,12 +546,13 @@
     [/^Not written yet\. Write (.+) and the model reads it at the start of every conversation\.$/,
       "尚未创建。写好 $1 后，模型会在每个会话开始时读取。"],
   );
-  const originals = new WeakMap();
+  const originals = new WeakMap(), attributes = new WeakMap();
   let language = "en", scheduled = false;
   // the conversation itself is never translated, only the chrome around it (the welcome page, the folded work's
   // summaries, the footers of replies)
   const excluded = "#log .say,#log .you,#log .step,code,pre,.math,textarea,.file-name,.commit-row,"
-    + ".palette-option,#title,.terminal-screen,.d-body,.diagnostic,.model-status,#next-question-text,.raw";
+    + ".palette-option,#title,.terminal-screen,.d-body,.diagnostic,.model-status,#next-question-text,.raw,"
+    + "#sessions .row .name,.proj-head .name,.models .name,#model .name,#crumb";
   const roots = "#side,#head,#drawer,#dialog,dialog,.pop,#findbar,#dock,#notice,#toasts,.termdock,#log .welcome,"
     + "#log details.work > summary,#log .turn > summary,#log .retry-status,#log .transport-warning,"
     + "#log .foot,#log .ctx,#log .tag,#log .chip,#latest";
@@ -538,27 +563,25 @@
       while (walker.nextNode()) {
         const node = walker.currentNode;
         if (node.parentElement?.closest(excluded)) continue;
-        let source = originals.get(node) || node.nodeValue;
-        if (node.nodeValue !== source && node.nodeValue !== translate(source)) source = node.nodeValue;
-        const translated = translate(source);
-        if (!translated) continue;
-        originals.set(node, source);
-        const value = language === "zh" ? translated : source;
+        const old = originals.get(node);
+        const source = old?.value === node.nodeValue ? old.source : node.nodeValue;
+        const value = translate(source) || source;
+        if (source === value && !old) continue;
+        originals.set(node, { source, value });
         if (node.nodeValue !== value) node.nodeValue = value;
       }
       for (const node of root.querySelectorAll("[placeholder],[aria-label],[title]")) {
-        if (node.closest(excluded)) continue;
+        if (!node.matches("textarea") && node.closest(excluded)) continue;
         for (const key of ["placeholder", "aria-label", "title"]) {
-          const originalKey = "data-i18n-" + key;
           const now = node.getAttribute(key);
-          let original = node.getAttribute(originalKey) || now;
-          // set anew by the page since (a tooltip that says what is current): that is the original now
-          if (now !== null && now !== original && now !== translate(original)) original = now;
-          // a tooltip with a key in it ("Hide the sidebar (⌘B)") is found by pattern, as text is
-          const to = original === null ? null : translate(original);
-          if (!to) { if (node.hasAttribute(originalKey)) node.removeAttribute(originalKey); continue; }
-          node.setAttribute(originalKey, original);
-          node.setAttribute(key, language === "zh" ? to : original);
+          if (now === null) continue;
+          const saved = attributes.get(node) || {}, old = saved[key];
+          const source = old?.value === now ? old.source : now;
+          const value = translate(source) || source;
+          if (value === source && !old) continue;
+          saved[key] = { source, value };
+          attributes.set(node, saved);
+          if (now !== value) node.setAttribute(key, value);
         }
       }
     }
@@ -567,9 +590,12 @@
     if (!scheduled) { scheduled = true; requestAnimationFrame(update); }
   });
   observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+  window.freehandText = (source) => translate(source) || source;
   window.freehandLanguage = (value) => {
     language = value;
-    document.documentElement.lang = value === "zh" ? "zh-CN" : "en";
+    document.documentElement.lang = value === "zh" ? "zh-CN" : value === "ru" ? "ru" : "en";
+    const title = document.getElementById("title");
+    if (title && !view.state?.title && !title.isContentEditable) title.textContent = freehandText("New conversation");
     update();
   };
 })();

@@ -75,6 +75,7 @@
     const picker = select([["", "New profile"], ...choices], selected, (name) => {
       delete state.draft; state.selected = name; guard(redraw)();
     });
+    for (const option of picker.options) if (option.value) option.classList.add("raw");
     picker.setAttribute("aria-label", "Assistant profiles");
     const name = field("Profile name", record.name ?? selected);
     const model = field("Model ID", record.model);
@@ -138,6 +139,7 @@
     }
     if (project) {
       const projectProfile = select([["", "Global settings"], ...choices], assigned);
+      for (const option of projectProfile.options) if (option.value) option.classList.add("raw");
       projectProfile.setAttribute("aria-label", "Project default");
       panel.append(heading("Project default"), text(project, "raw note"), row(projectProfile,
         button("Apply", () => mutate("assign", { folder: project, name: projectProfile.value }))));
@@ -240,7 +242,9 @@
       sync();
     };
     const leave = () => {
-      if (!editor.readOnly && (editor.value === record.text || confirm("Discard unsaved edits?"))) box.close();
+      if (!editor.readOnly && (editor.value === record.text || confirm(freehandText("Discard unsaved edits?")))) {
+        box.close();
+      }
     };
     close.onclick = leave;
     box.oncancel = (event) => { event.preventDefault(); leave(); };

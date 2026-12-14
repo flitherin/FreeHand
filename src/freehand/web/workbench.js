@@ -7,7 +7,8 @@
     ["skills", "Skills", "技能管理"], ["appearance", "Appearance", "外观"],
     ["prompt", "System prompt", "系统提示词"],
     ["health", "About", "关于"], ["compaction", "Context", "上下文"], ["shortcuts", "Shortcuts", "快捷键"]];
-  const prefs = recall("freehand.appearance", { language: "en", font: "system", size: 14, density: "comfortable" });
+  const prefs = { language: "en", font: "system", size: 14, density: "comfortable",
+    ...recall("freehand.appearance", {}) };
   // The active language may change after the startup preferences were loaded.
   const tr = (en, zh) => document.documentElement.lang === "zh-CN" ? zh || en : en;
   const label = (key) => { const s = sections.find((s) => s[0] === key); return tr(s[1], s[2]); };
@@ -2671,7 +2672,22 @@
       const px = Math.min(22, Math.max(12, Number(prefs.size) || 14));
       const sizes = [...new Set([12, 13, 14, 15, 16, 17, 18, 20, 22, px])].sort((a, b) => a - b);
       const fontSize = select(sizes.map((n) => [String(n), `${n} px`]), String(px), (v) => change("size", Number(v)));
-      const language = select([["en", "English"], ["zh", "简体中文"]], prefs.language, (v) => change("language", v));
+      const language = select([["en", "English"], ["ru", "Русский"], ["zh", "简体中文"]], prefs.language, (locale) => {
+        change("language", locale);
+        if (active(body)) open("appearance");
+      });
+      const colors = [["", "Default"], ["#7c58e8", "Violet"], ["#1676d0", "Ocean"], ["#198065", "Forest"],
+        ["#b45b10", "Amber"], ["#cb426d", "Rose"]];
+      const accent = select([...colors, ["custom", "Custom"]], colors.some(([color]) => color === (prefs.accent || ""))
+        ? prefs.accent || "" : "custom", (color) => {
+          if (color === "custom") { custom.click(); return; }
+          custom.value = color || "#7c58e8";
+          change("accent", color);
+        });
+      accent.setAttribute("aria-label", "Accent color");
+      const custom = textBox(prefs.accent || "#7c58e8", "color");
+      custom.setAttribute("aria-label", "Custom");
+      custom.addEventListener("input", () => { accent.value = "custom"; change("accent", custom.value); });
       font.setAttribute("aria-label", "Font"); fontSize.setAttribute("aria-label", "Font size");
       language.setAttribute("aria-label", "Language");
       body.append(el("h3", "", tr("Appearance", "外观")),
@@ -2683,6 +2699,7 @@
           catch (err) { toast(err.message); }
           if (active(body)) open("appearance");
         })),
+        card("Accent color", "", row(accent, custom)),
         card(tr("Density", "密度"), tr("Room between lines of lists and messages", "列表与消息的间距"),
           seg([["comfortable", tr("Comfortable", "舒适")], ["compact", tr("Compact", "紧凑")]], prefs.density,
             (v) => { change("density", v); open("appearance"); })),
@@ -2805,7 +2822,11 @@
     }
   }, true);
   function applyAppearance() {
-    document.documentElement.lang = prefs.language === "zh" ? "zh-CN" : "en";
+    const root = document.documentElement;
+    root.lang = prefs.language === "zh" ? "zh-CN" : prefs.language === "ru" ? "ru" : "en";
+    const accent = /^#[a-f0-9]{6}$/i.test(prefs.accent) ? prefs.accent : "";
+    root.toggleAttribute("data-accent", Boolean(accent));
+    root.style.setProperty("--custom-accent", accent);
     document.documentElement.dataset.density = prefs.density;
     document.documentElement.dataset.font = prefs.font;
     document.documentElement.style.setProperty("--user-font-size", `${prefs.size || 14}px`);

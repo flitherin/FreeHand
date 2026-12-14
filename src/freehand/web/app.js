@@ -2485,27 +2485,30 @@ function commandPalette() {
         .sort((a, b) => (b.updated || 0) - (a.updated || 0));
       const groups = [
         ["Sessions", sessions.filter((s) => found || matches(s.title || "")).slice(0, 40).map((s) => ({
-          label: s.title || "(no title)", detail: s.project || "No project", line: found ? s.line : "",
+          label: s.title || freehandText("(no title)"), detail: s.project || freehandText("No project"),
+          line: found ? s.line : "",
           run: () => guard(openSession)(s.id),
         }))],
         ["Projects", (found ? found.projects : projects.filter((p) => matches(p.name))).filter((p) => !p.missing)
           .slice(0, 20).map((p) => ({ label: p.name, detail: short(p.path), run: () => guard(openFolder)(p.path) }))],
         ["Actions", [
-          ...(matches("Filter sessions") ? [{ label: "Filter sessions", detail: "Search in the sidebar",
-            run: filterSessions }] : []),
-          ...(view.overview?.no_project?.archived && matches("Archived conversations")
+          { label: "Filter sessions", detail: "Search in the sidebar", run: filterSessions },
+          ...(view.overview?.no_project?.archived
             ? [{ label: "Archived conversations", detail: String(view.overview.no_project.archived),
               run: () => showArchived(view.overview.no_project) }] : []),
-          ...(matches("New conversation Start without a project") ? [{ label: "New conversation",
-            detail: "Start without a project", run: () => newConversation() }] : []),
-          ...(window.freehandWorkbench?.actions() || []).filter((a) => matches(a.label + " " + a.detail)),
-          ...modelList("favorites").filter((name) => matches(name + " Favorites")).map((name) => ({
-            label: name, detail: "Favorites", run: () => chooseModel(name),
+          { label: "New conversation", detail: "Start without a project", run: () => newConversation() },
+          ...(window.freehandWorkbench?.actions() || []),
+          ...modelList("favorites").map((name) => ({
+            label: name, detail: "Favorites", raw: true, run: () => chooseModel(name),
           })),
-          ...COMMANDS.filter(([name, desc]) => matches(name + " " + desc)).map(([name, detail]) => ({
+          ...COMMANDS.map(([name, detail]) => ({
             label: name, detail, hint: name === "/new" ? `${MOD}N` : "", run: () => runCommand(name),
           })),
-        ]],
+        ].flatMap((item) => {
+          const label = item.raw ? item.label : freehandText(item.label), detail = freehandText(item.detail);
+          return matches(label + " " + detail) || matches(item.label + " " + item.detail)
+            ? [{ ...item, label, detail }] : [];
+        })],
       ];
       choices = [];
       results.replaceChildren();
@@ -2681,7 +2684,7 @@ function setState(state) {
   queueMicrotask(() => dispatchEvent(new Event("freehand-state")));   // workspace tools follow the current session
   const busy = atWork(state);
   if (!$("title").isContentEditable) {                // being renamed: what the person types stays
-    $("title").textContent = state?.title || (document.documentElement.lang === "zh-CN" ? "新建会话" : "New conversation");
+    $("title").textContent = state?.title || window.freehandText?.("New conversation") || "New conversation";
   }
   $("title").classList.toggle("archived", Boolean(state && state.archived));
   drawTitle();

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from freehand import cli, profiles, session
+from freehand import cli, profiles, session, workbench_state
 import test_web_workbench as web
 from test_workbench import create, get, post
 
@@ -166,4 +166,48 @@ def test_organize_search_and_usage(client, chrome_page):
     page.eval("setState({...view.state, cost_usd: 1.23})")
     page.wait_for("$('context-meter').classList.contains('warning') && "
                   "$('toasts').textContent.includes('Conversation budget reached')")
+    assert not page.exceptions
+
+
+def test_russian_interface_preserves_user_data_and_color(client, chrome_page):
+    page = chrome_page
+    sid = create(client)
+    workbench_state.patch({"freehand.appearance": '{"language":"en"}'})
+    session.set_title(client.hub.controller(sid).dir, "Save")
+    web.start(page, client, sid)
+    page.eval("setInput('Settings'); void openSettings('appearance')")
+    page.wait_for("Boolean(document.querySelector('select[aria-label=Language]'))")
+    assert page.eval("document.querySelector('select[aria-label=Font]').value") == "system"
+    page.eval("const locale = document.querySelector('select[aria-label=Language]'); locale.value='ru'; "
+              "locale.dispatchEvent(new Event('change'))")
+    page.wait_for("$('settings').textContent === 'Настройки' && document.documentElement.lang === 'ru'")
+    assert page.eval("$('title').textContent") == "Save"
+    assert page.eval("input.value") == "Settings"
+    page.wait_for("Boolean(document.querySelector('select[aria-label=Язык]'))")
+    page.eval("const color = document.querySelector('input[type=color]'); color.value='#1267a2'; "
+              "color.dispatchEvent(new Event('input')); freehandStorage.flush()")
+    page.eval("dialog.close(); commandPalette(); const queryField = document.querySelector('.palette-search'); "
+              "queryField.value='сравнить'; queryField.dispatchEvent(new Event('input'))")
+    page.wait_for("$('dialog').textContent.includes('Сравнить модели')")
+    page.eval("queryField.value='изменить системный промпт'; queryField.dispatchEvent(new Event('input'))")
+    page.wait_for("dialog.querySelector('.palette-option .name')?.textContent === '/prompt'")
+    page.eval("dialog.close()")
+    web.start(page, client, sid)
+    page.wait_for("$('settings').textContent === 'Настройки'")
+    assert page.eval("document.documentElement.style.getPropertyValue('--custom-accent')") == "#1267a2"
+    page.eval("void openSettings('studio')")
+    page.wait_for("dialog.textContent.includes('База знаний') && !!dialog.querySelector('.library-editor textarea')")
+    assert page.eval("[...dialog.querySelectorAll('.library-editor .wb-field > span')].every(label => "
+                     "label.getBoundingClientRect().bottom <= label.nextElementSibling.getBoundingClientRect().top)")
+    page.set_viewport(390, 780)
+    assert page.eval("dialog.scrollWidth <= dialog.clientWidth")
+    page.eval("dialog.querySelector('[data-tab=appearance]').click()")
+    page.wait_for("Boolean(dialog.querySelector('select[aria-label=Шрифт]'))")
+    assert page.eval("[...dialog.querySelectorAll('[data-section=appearance] .card .what')].every(label => "
+                     "label.clientWidth >= 180)")
+    assert page.eval("dialog.scrollWidth <= dialog.clientWidth")
+    page.eval("freehandLanguage('zh')")
+    page.wait_for("$('settings').textContent === '设置'")
+    page.eval("freehandLanguage('en')")
+    page.wait_for("$('settings').textContent === 'Settings'")
     assert not page.exceptions
