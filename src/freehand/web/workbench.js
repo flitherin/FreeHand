@@ -527,9 +527,10 @@
           void fileMenu(anchor, sid, f.path, extra);
         }
       };
-      const render = () => {
-        tree.replaceChildren();
-        const found = items.filter((f) => f.name.toLowerCase().includes(search.value.toLowerCase()));
+      const render = (container = tree, children = items) => {
+        container.replaceChildren();
+        const query = search.value.toLowerCase();
+        const found = children.filter((file) => container !== tree || file.name.toLowerCase().includes(query));
         found.sort((a, b) => Number(b.directory) - Number(a.directory)
           || (order === "modified" ? b.modified - a.modified : a.name.localeCompare(b.name)));
         for (const f of found) {
@@ -546,11 +547,31 @@
           more.setAttribute("aria-label", `More for ${f.name}`);
           more.append(icon("more"));
           more.addEventListener("click", () => rowMenu(more, item, f));
-          item.append(name, el("span", "sub", f.directory ? "" : size(f.bytes)), more);
-          tree.append(item);
+          if (f.directory && !f.symlink && mode === "all") {
+            const branch = el("div", "file-branch");
+            branch.hidden = true;
+            const toggle = iconButton("chev", "Expand folder", async () => {
+              if (branch.hidden && !branch.childElementCount) {
+                const data = await request("files", { root, path: f.path }, sid);
+                render(branch, data.items);
+              }
+              branch.hidden = !branch.hidden;
+              toggle.setAttribute("aria-expanded", String(!branch.hidden));
+            }, "branch-toggle");
+            toggle.setAttribute("aria-expanded", "false");
+            item.append(toggle, name, more);
+            container.append(item, branch);
+          } else {
+            item.append(name, el("span", "sub", f.directory ? "" : size(f.bytes)));
+            if (!f.directory && !f.symlink && root === "work" && f.bytes <= 524288) {
+              item.append(button("Edit", () => window.freehandStudio.editFile(sid, f.path), "edit-source"));
+            }
+            item.append(more);
+            container.append(item);
+          }
         }
         if (!found.length) {
-          tree.append(text(search.value ? tr("Nothing here matches.", "没有匹配的文件。")
+          container.append(text(search.value ? tr("Nothing here matches.", "没有匹配的文件。")
             : tr("This folder is empty.", "此文件夹为空。"), "lede empty"));
         }
       };
@@ -581,7 +602,7 @@
         bread.title = folder;
         render();
       };
-      search.addEventListener("input", render);
+      search.addEventListener("input", () => render());
       const promote = async () => {
         const destination = await askText("Move to project", "Choose a new absolute project folder. Files will be "
           + "copied or moved there. You will choose how to preserve the original files next.");

@@ -8,3 +8,21 @@
 .library-editor .raw { overflow-wrap: anywhere; }
 .library-editor .settings-actions, .library-editor .wb-row { flex-wrap: wrap; }
 .library-editor .section-tools { max-width: 54%; }
+.library-results { display: grid; gap: 3px; max-height: 170px; overflow: auto; }
+.library-results .btn { display: grid; text-align: left; justify-content: stretch; gap: 2px; min-width: 0; }
+.library-results .btn span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-branch { padding-left: 14px; border-left: 1px solid var(--hair); }
+.branch-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
+.file-row .btn.edit-source { padding: 3px 6px; font-size: 11px; color: var(--muted); }
+dialog.source-editor { width: min(1080px, 96vw); height: 86dvh; padding: 14px; max-width: 96vw; }
+dialog.source-editor[open] { display: flex; flex-direction: column; gap: 12px; }
+.source-editor header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.source-editor header strong { margin-right: auto; overflow-wrap: anywhere; }
+.source-editor header .note { color: var(--muted); }
+.source-surface { position: relative; flex: 1; background: var(--codebg); border-radius: 8px; overflow: hidden; }
+.source-surface :is(pre, textarea) { position: absolute; inset: 0; padding: 14px; margin: 0; width: 100%;
+  height: 100%; font: 14px/1.55 var(--mono); font-variant-ligatures: none; overflow: auto; white-space: pre;
+  border: 0; background: transparent; resize: none; tab-size: 4; box-sizing: border-box; }
+.source-surface pre { color: var(--ink); pointer-events: none; scrollbar-color: transparent transparent; }
+.source-surface textarea { color: transparent; caret-color: var(--ink); }
+.source-surface textarea::selection { color: transparent; background: var(--select); }

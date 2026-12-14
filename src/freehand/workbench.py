@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from freehand import __version__, attachments, limits, profiles, session, workbench_state
+from freehand import __version__, attachments, documents, limits, profiles, session, workbench_state
 from freehand.runtime import auth
 from freehand.terminals import Terminal
 
@@ -47,6 +47,16 @@ def inside(root: Path, raw: str = ".", exists: bool = True) -> Path:
     path = (root / raw).resolve()
     require(path == root or root in path.parents, "That path is outside this working folder.", 403)
     require(not exists or path.exists(), "That path no longer exists.", 404)
+    return path
+
+
+def editable(cwd: Path, raw: str) -> Path:
+    path = inside(cwd, raw)
+    require(path == (cwd / raw).absolute() and ".git" not in path.relative_to(cwd).parts,
+            "Choose a working file without symbolic links.", 403)
+    home = auth.home().resolve()
+    require(home not in path.parents or (home / "workspaces") in path.parents or (home / "worktrees") in path.parents,
+            "Private Freehand data cannot be edited here.", 403)
     return path
 
 
@@ -332,6 +342,12 @@ class Workbench:
                 require(not locked(record["path"]), "A session is working in this folder.", 409)
 
     def get(self, action: str, data: dict) -> dict:
+        if action in ("commands", "knowledge"):
+            if data.get("name"):
+                return documents.read(documents.personal_path(action, data["name"]))
+            return documents.library(action, data.get("q", ""))
+        if action == "edit-file":
+            return documents.read(editable(self.context(data)[1], data.get("path")))
         if action == "profiles":
             return profiles.read()
         if action == "system-prompt":
@@ -501,6 +517,10 @@ class Workbench:
             return self._post(action, data)
 
     def _post(self, action: str, data: dict) -> dict:
+        if action in ("commands", "knowledge"):
+            return documents.save(documents.personal_path(action, data.get("name")), data, personal=True)
+        if action == "edit-file":
+            return documents.save(editable(self.context(data)[1], data.get("path")), data)
         if action == "profiles":
             folder = self.place(data)[2] if data.get("operation") == "assign" else None
             return profiles.update(data, Path(folder) if folder else None)

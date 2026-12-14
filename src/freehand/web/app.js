@@ -1309,6 +1309,7 @@ async function fileMenu(anchor, sid, path, extra = []) {
         else previewFile(sid, path);
       }],
       ...(info.can_browse ? [["Open in browser", () => fileAction(sid, path, "browser")]] : []),
+      ["Edit in Freehand", () => window.freehandStudio.editFile(sid, path)],
       ...(info.can_edit ? [["Open in editor", () => fileAction(sid, path, "editor")]] : []),
       ...(info.can_open ? [["Open with default app", () => fileAction(sid, path, "open")]] : []),
       ...(info.can_preview ? [["Open in Preview", () => fileAction(sid, path, "preview")]] : []),

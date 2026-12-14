@@ -1,6 +1,6 @@
 "use strict";
 (() => {
-  const pages = { profiles: "Assistant profiles" };
+  const pages = { profiles: "Assistant profiles", commands: "Custom commands", knowledge: "Knowledge base" };
   const picked = new Map();
   const open = (page) => openSettings("studio", null, page);
   function profile() {
@@ -48,6 +48,7 @@
       tab.setAttribute("aria-pressed", String(state.page === key));
       nav.append(tab);
     }
+    if (state.page !== "profiles") return documents(panel, state, ui);
     const data = await request("profiles");
     if (!active(panel)) return;
     const project = view.state ? view.state.project : view.cwd;
@@ -142,7 +143,132 @@
         button("Apply", () => mutate("assign", { folder: project, name: projectProfile.value }))));
     }
   }
+  async function documents(panel, state, ui) {
+    const { button, field, request, post, actions, heading, text, active } = ui;
+    const kind = state.page, commands = kind === "commands";
+    const search = field("Search", "", "search"), results = el("div", "library-results");
+    const name = field(commands ? "Command name" : "Document name");
+    const editor = field(commands ? "Message template" : "Document", "", "textarea");
+    editor.input.rows = 9;
+    const upload = el("input");
+    upload.type = "file"; upload.accept = ".md,.txt"; upload.hidden = true;
+    let version, sequence = 0, opened = 0;
+    const load = (title = "", record = {}) => {
+      name.input.value = title;
+      version = record.version;
+      name.input.readOnly = Boolean(version);
+      editor.input.value = record.text || "";
+      remove.hidden = !version;
+      delete state[kind];
+    };
+    const list = async () => {
+      const ticket = ++sequence;
+      const data = await request(kind, { q: search.input.value });
+      if (!active(panel) || ticket !== sequence) return;
+      results.replaceChildren();
+      for (const entry of data.items) {
+        const item = button("", async () => {
+          const ticket = ++opened;
+          const record = await request(kind, { name: entry.name });
+          if (active(panel) && ticket === opened) load(entry.name, record);
+        }, "raw");
+        item.append(el("strong", "", (commands ? "/" : "") + entry.name), el("span", "", entry.snippet));
+        results.append(item);
+      }
+      if (!data.items.length) results.append(text("No results"));
+    };
+    let timer;
+    search.input.oninput = () => { clearTimeout(timer); timer = setTimeout(guard(list), 150); };
+    const draft = () => ({ name: name.input.value.trim(), text: editor.input.value, version });
+    name.input.oninput = editor.input.oninput = () => { state[kind] = draft(); };
+    const persist = async (deleting) => {
+      const current = draft();
+      panel.inert = true;
+      try {
+        const result = await post(kind, { ...current, delete: deleting });
+        if (commands) await loadCommands();
+        if (deleting) load(); else load(current.name, result);
+        await list();
+        toast(deleting ? "Deleted" : "Saved");
+      } finally { panel.inert = false; }
+    };
+    const remove = button("Delete", async () => {
+      if (await confirmDialog("Delete document?", name.input.value, "Delete", { danger: true })) await persist(true);
+    }, "danger");
+    upload.onchange = guard(async () => {
+      const file = upload.files[0];
+      upload.value = "";
+      if (!file) return;
+      if (file.size > 524288) throw new Error("File too large.");
+      load(file.name.replace(/\.[^.]+$/, ""), { text: new TextDecoder("utf-8", { fatal: true })
+        .decode(await file.arrayBuffer()) });
+      state[kind] = draft();
+    });
+    const insert = button("Insert in draft", () => {
+      if (!editor.input.value.trim()) return;
+      putInInput(editor.input.value);
+      keepDraft();
+      dialog.close();
+    });
+    panel.append(heading(pages[kind], button("New", () => { opened++; load(); name.input.focus(); }),
+      button("Import…", () => upload.click())), upload, search.wrap, results, name.wrap, editor.wrap,
+      text(commands ? "Use $ARGUMENTS for the text after the command. Use lowercase names without the slash."
+        : "Search stays local. Insert a document in your draft to share it."),
+      actions("", remove, ...(commands ? [] : [insert]), button("Save", () => persist(false), "ink")));
+    load(state[kind]?.name, state[kind]);
+    await list();
+  }
+
+  const editFile = guard(async (sid, path) => {
+    const query = new URLSearchParams({ session: sid, path });
+    const record = await api("/api/workbench/edit-file?" + query);
+    if (sid !== view.session) return;
+    const box = el("dialog", "source-editor"), surface = el("div", "source-surface");
+    const markup = el("pre"), editor = el("textarea"), status = el("span", "note");
+    const close = el("button", "btn", "Close"), save = el("button", "btn ink", "Save");
+    const heading = el("header"), title = el("strong", "raw", baseName(path));
+    markup.setAttribute("aria-hidden", "true");
+    editor.value = record.text;
+    editor.spellcheck = false;
+    editor.wrap = "off";
+    editor.setAttribute("aria-label", "File contents");
+    const sync = () => { markup.scrollTop = editor.scrollTop; markup.scrollLeft = editor.scrollLeft; };
+    const paint = () => {
+      markup.innerHTML = highlight(editor.value + "\n", langOf(path));
+      save.disabled = editor.value === record.text;
+      status.textContent = save.disabled ? "" : "Unsaved";
+      sync();
+    };
+    const leave = () => {
+      if (!editor.readOnly && (editor.value === record.text || confirm("Discard unsaved edits?"))) box.close();
+    };
+    close.onclick = leave;
+    box.oncancel = (event) => { event.preventDefault(); leave(); };
+    box.onclose = () => box.remove();
+    editor.oninput = paint;
+    editor.onscroll = sync;
+    editor.onkeydown = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") { event.preventDefault(); save.click(); }
+    };
+    save.onclick = async () => {
+      editor.readOnly = save.disabled = true;
+      try {
+        Object.assign(record, await api("/api/workbench/edit-file", { session: sid, path,
+          text: editor.value, version: record.version }));
+        status.textContent = "Saved";
+        const tab = fileTabs.find((item) => item.sid === sid && item.path === path);
+        if (tab && tab === activeFile && view.drawer === "files") refreshFile(tab);
+        else if (tab) { delete tab.data; tab.requested = false; tab.loading = true; }
+      } catch (error) { status.textContent = error.message; save.disabled = false; }
+      finally { editor.readOnly = false; }
+    };
+    heading.append(title, status, close, save);
+    surface.append(markup, editor);
+    box.append(heading, surface);
+    document.body.append(box);
+    paint(); box.showModal(); editor.focus();
+  });
   const actions = () => Object.entries(pages).map(([page, label]) => ({ label, detail: "Library",
     run: () => open(page) }));
-  window.freehandStudio = { library, actions, profile, profileChip };
+  window.freehandStudio = { library, actions, profile, profileChip, editFile };
 })();
