@@ -14,8 +14,8 @@ LIMIT = 48_000_000
 
 
 @contextlib.contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
-    root = auth.home()
+def connect(root: Path | None = None) -> Iterator[sqlite3.Connection]:
+    root = root or auth.home()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
     path = root / "workbench.sqlite3"
     db = sqlite3.connect(path, timeout=10)
@@ -27,6 +27,11 @@ def connect() -> Iterator[sqlite3.Connection]:
             yield db
     finally:
         db.close()
+
+
+def initialize(root: Path, state: dict[str, str]) -> None:
+    with connect(root) as db:
+        db.executemany("INSERT INTO ui VALUES (?, ?)", state.items())
 
 
 def read() -> dict[str, str]:

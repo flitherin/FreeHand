@@ -984,6 +984,22 @@ def cmd_acp(args: argparse.Namespace) -> int:
     return acp.run(overrides)
 
 
+def cmd_backup(args: argparse.Namespace) -> int:
+    from zipfile import BadZipFile
+    from freehand import backup
+    try:
+        if args.restore:
+            count = backup.restore(args.file.expanduser(), args.restore.expanduser())
+            print(f"Recovered {count} conversations. Use FREEHAND_HOME={args.restore.expanduser().resolve()}")
+        else:
+            count = backup.create(args.file.expanduser())
+            print(f"Saved {count} conversations. Keep the archive private. It includes messages and attachments.")
+    except (OSError, ValueError, BadZipFile, TypeError, AttributeError, RuntimeError) as exc:
+        print(f"Backup failed: {exc}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_web(args: argparse.Namespace) -> int:
     """The interface in a browser window (or, with --json, for the desktop app that starts this)."""
     from freehand import daemon, server
@@ -1380,6 +1396,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--json", action="store_true", help="print the address as one JSON line and open nothing "
                    "(what the desktop app uses)")
     p.set_defaults(func=cmd_web)
+    p = sub.add_parser("backup", help="back up settings and conversations or recover into a new directory")
+    p.add_argument("file", type=Path, help="private ZIP archive")
+    p.add_argument("--restore", type=Path, metavar="DIR", help="recover into a fresh Freehand home")
+    p.set_defaults(func=cmd_backup)
     p = sub.add_parser("stats", help="token use: Freehand, and Codex and Claude Code from their local logs")
     p.add_argument("--days", type=float, default=7, help="period in days (default 7)")
     p.add_argument("--by-model", action="store_true", help="one row per tool and model")
@@ -1414,7 +1434,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--profile applies only when starting a new session")
     from freehand import session
     try:
-        if args.command != "web":  # The browser's recovery panel must open even with a broken config.
+        if args.command not in ("web", "backup"):
             session.read_settings()
         return dispatch(args)
     except session.SettingsError as exc:
