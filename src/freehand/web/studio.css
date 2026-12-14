@@ -1,0 +1,10 @@
+#composer .bar #assistant-profile { max-width: 28%; white-space: nowrap; color: var(--violet); }
+.library-nav { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--hair); padding-bottom: 10px; }
+.library-nav .btn[aria-pressed=true] { background: var(--select); color: var(--ink); }
+.library-editor { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); margin-block: 12px; }
+.library-editor .wb-field { flex: 1 1 160px; min-width: 0; }
+.library-editor textarea { min-height: 130px; font: 13px/1.5 var(--mono); resize: vertical; }
+.library-editor select { max-width: 100%; min-width: 0; }
+.library-editor .raw { overflow-wrap: anywhere; }
+.library-editor .settings-actions, .library-editor .wb-row { flex-wrap: wrap; }
+.library-editor .section-tools { max-width: 54%; }

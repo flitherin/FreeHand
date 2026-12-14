@@ -2864,14 +2864,16 @@ function drawModel() {
   const from = view.state || (view.overview && view.overview.ready ? view.overview : {});
   const chip = $("model");
   // what was chosen while the model works shows as what the next message gets
-  const next = (view.state ? view.state.pending : view.next) || {};
+  const next = (view.state ? view.state.pending : nextModel()) || {};
+  window.freehandStudio?.profileChip();
   const model = next.model || from.model || "", effort = next.reasoning_effort || from.reasoning_effort;
   chip.replaceChildren(modelName(model, modelLabel(model)));
   const source = modelOrigin(model, pickerName(), hasMultipleSources(view.models));
   if (source) chip.append(el("span", "source raw", source));
   const offered = effortsFor(model);
   if (effort && offered.length) chip.append(el("span", "effort", effortName(effort, offered)));
-  chip.title = [model, source, !(next.model || next.reasoning_effort) ? "Model and reasoning effort"
+  const pending = (view.state ? view.state.pending : view.next) || {};
+  chip.title = [model, source, !(pending.model || pending.reasoning_effort) ? "Model and reasoning effort"
     : view.state ? "Set when the model is done, for your next message" : "For the session your message starts",
   view.state?.account || ""].filter(Boolean).join("\n");          // which key and endpoint: asked, not always said
   chip.append(icon("down"));
@@ -3756,7 +3758,7 @@ function watchServer(id, stream) {
 }
 
 async function createSession() {
-  const extra = window.freehandNewSession?.() || {};      // a worktree of its own, chosen under the message
+  const extra = { ...window.freehandNewSession?.(), profile: window.freehandStudio?.profile()?.name };
   const made = (id) => {
     dispatchEvent(new CustomEvent("freehand-session-created", { detail: { id, ...extra } }));
     return id;
@@ -4534,8 +4536,11 @@ function help() {
 // ---- model and effort ---------------------------------------------------------------------------------------------
 // Before there is a session, what is picked is kept here and set when the first message makes one: picking a model
 // does not start a session (nor ask whether the folder is trusted).
-const nextModel = () => ({ model: view.next?.model || view.overview?.model,
-                           reasoning_effort: view.next?.reasoning_effort || view.overview?.reasoning_effort });
+function nextModel() {
+  const profile = window.freehandStudio?.profile();
+  return { model: view.next?.model || profile?.model || view.overview?.model,
+    reasoning_effort: view.next?.reasoning_effort || profile?.reasoning_effort || view.overview?.reasoning_effort };
+}
 const chooseNext = (key, value, scope) => {
   view.next = { ...(view.next || {}), [key]: value };
   if (key === "model") view.next.models_scope = scope ?? view.overview?.models_scope;
@@ -5571,7 +5576,7 @@ const showContext = guard(async () => {
 
 // ---- settings -----------------------------------------------------------------------------------------------------
 const TABS = [["defaults", "General"], ["appearance", "Appearance"], ["shortcuts", "Shortcuts"],
-              ["account", "Models"], ["prompt", "System prompt"], ["context", "Context"],
+              ["account", "Models"], ["prompt", "System prompt"], ["studio", "Library"], ["context", "Context"],
               ["mcp", "MCP servers"], ["skills", "Skills"],
               ["usage", "Usage"], ["workspaces", "Workspaces"], ["trash", "Trash"], ["about", "About"]];
 const SETTINGS_GROUPS = { mcp: "Tools", usage: "Data", about: "Freehand" };
@@ -5582,6 +5587,7 @@ const SETTINGS_HEADS = {
   shortcuts: ["Shortcuts", "Keys for what you do most. Choose one and press the new keys."],
   account: ["Models", "The model new conversations use, and how Freehand reaches it. Open conversations keep theirs."],
   prompt: ["System prompt", "Base instructions for new conversations in every project. Existing chats keep theirs."],
+  studio: ["Library", "Personal profiles, commands and local documents."],
   context: ["Context", "What happens when a long conversation outgrows the model's context window."],
   mcp: ["MCP servers", "Tools from MCP servers. The model reaches them from bash with freehand mcp."],
   skills: ["Skills", "Instructions you keep for particular kinds of task, read by the model when one matches."],
@@ -5592,7 +5598,7 @@ const SETTINGS_HEADS = {
 };
 // the pages the workbench draws (its panels), in the one settings window rather than in a second one of their own
 const WORKBENCH_TABS = { context: "compaction", appearance: "appearance", shortcuts: "shortcuts",
-  prompt: "prompt", usage: "usage", workspaces: "workspaces", trash: "trash" };
+  prompt: "prompt", studio: "studio", usage: "usage", workspaces: "workspaces", trash: "trash" };
 
 // an option with a glyph shows only the glyph; its words stay in the button, for a screen reader and a tooltip
 function seg(options, current, change) {
@@ -5663,7 +5669,7 @@ function toggle(on, change, label) {
 }
 
 // *adding*: open Models on adding a connection, to that service ("pick" for the list of them)
-async function openSettings(tab = null, adding = null) {
+async function openSettings(tab = null, adding = null, libraryPage = "profiles") {
   // the models page while there is none to talk to; the general one after
   // the old Advanced page is each connection's Advanced settings now; a page there is not, General
   if (tab === "connections") { tab = "account"; adding = "advanced"; }
@@ -5680,6 +5686,7 @@ async function openSettings(tab = null, adding = null) {
     next_question: progressSession ? "current" : "defaults"};
   const mcpDraft = { name: "", target: "", pairs: "" };
   const promptDraft = {};
+  const library = { page: libraryPage };
   await openDialog((box, done) => {
     const alive = () => dialog.open && dialogResolve === done;
     const close = el("button", "icon settings-close");
@@ -6008,7 +6015,8 @@ async function openSettings(tab = null, adding = null) {
         return;
       }
       if (WORKBENCH_TABS[tab]) {
-        window.freehandWorkbench?.render(WORKBENCH_TABS[tab], pane, tab === "prompt" ? promptDraft : {});
+        const options = tab === "prompt" ? promptDraft : tab === "studio" ? library : {};
+        window.freehandWorkbench?.render(WORKBENCH_TABS[tab], pane, options);
         return;
       }
       panes[tab]();

@@ -631,7 +631,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
 
 
 VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-base", "--api-key-env",
-                 "--system-prompt", "--system-prompt-file"}
+                 "--system-prompt", "--system-prompt-file", "--profile"}
 
 
 def first_message(argv: list[str], commands: set[str]) -> tuple[list[str], str | None]:
@@ -1270,6 +1270,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fork", "--fork-session", dest="fork", action="store_true",
                         help="with --resume or -c: go on in a copy of the session, leaving it as it was")
     parser.add_argument("--model", dest="session_model", help="model for this session")
+    parser.add_argument("--profile", help="assistant profile for this new session (empty for global settings)")
     prompt = parser.add_mutually_exclusive_group()
     prompt.add_argument("--system-prompt", metavar="TEXT", help="base system prompt for this new session only. "
                         "Include {default_prompt} to keep the built-in instructions")
@@ -1409,6 +1410,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.system_prompt is not None or args.system_prompt_file is not None:
         if args.command or args.cont or args.resume is not None:
             parser.error("a system prompt override applies only when starting a new session")
+    if args.profile is not None and (args.command or args.cont or args.resume is not None):
+        parser.error("--profile applies only when starting a new session")
     from freehand import session
     try:
         if args.command != "web":  # The browser's recovery panel must open even with a broken config.
@@ -1429,7 +1432,13 @@ def dispatch(args: argparse.Namespace) -> int:
     overrides = {k: v for k, v in (("model", args.session_model), ("reasoning_effort", args.session_effort),
                                     ("provider", args.provider), ("api_base", args.api_base),
                                     ("api_key_env", args.api_key_env)) if v}
-    if args.provider == "openai-chat" and not (args.api_base and args.session_model):
+    if not args.cont and args.resume is None:
+        from freehand import profiles
+        template, defaults = profiles.selection(cwd, args.profile)
+        if args.system_prompt is None:
+            args.system_prompt = template
+        overrides = {**defaults, **overrides}
+    if args.provider == "openai-chat" and not (args.api_base and overrides.get("model")):
         print("--provider openai-chat needs --api-base and --model (for example --api-base https://openrouter.ai/api/v1 "
               "--model <model id> --api-key-env OPENROUTER_API_KEY).", file=sys.stderr)
         return 2

@@ -496,6 +496,10 @@
     return box;
   }
   const panels = {
+    studio(body, sid, options) {
+      return window.freehandStudio.library(body, options, { button, field, select, request, post, row, actions,
+        heading, disclosure, text, active });
+    },
     async files(body, sid) {
       // where the list was, per conversation: back from a file, or the tab opened again, it is there still
       let { folder, root, order, mode } = filesAt.get(sid) || { folder: ".", root: "work", order: "name", mode: "all" };
@@ -2807,10 +2811,10 @@
     else if (adding) modelsView.adding = adding;
   };
   window.freehandWorkbench = { open, render, feedback, editor, resetModels, selected: () => selected,
-    actions: () => sections.map((s) => ({
+    actions: () => [...window.freehandStudio.actions(), ...sections.map((s) => ({
       label: label(s[0]), detail: settingsTab[s[0]] ? tr("Settings", "设置") : tr("Side panel", "侧边面板"),
       run: () => open(s[0]),
-    })) };
+    }))] };
   applyAppearance();
   syncKeys();
 })();

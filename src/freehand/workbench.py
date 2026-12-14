@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from freehand import __version__, attachments, limits, session, workbench_state
+from freehand import __version__, attachments, limits, profiles, session, workbench_state
 from freehand.runtime import auth
 from freehand.terminals import Terminal
 
@@ -332,6 +332,8 @@ class Workbench:
                 require(not locked(record["path"]), "A session is working in this folder.", 409)
 
     def get(self, action: str, data: dict) -> dict:
+        if action == "profiles":
+            return profiles.read()
         if action == "system-prompt":
             return {"template": session.read_prompt(), "default": session.base_prompt(""),
                     "marker": session.DEFAULT_PROMPT_MARKER, "limit": session.PROMPT_LIMIT}
@@ -499,6 +501,9 @@ class Workbench:
             return self._post(action, data)
 
     def _post(self, action: str, data: dict) -> dict:
+        if action == "profiles":
+            folder = self.place(data)[2] if data.get("operation") == "assign" else None
+            return profiles.update(data, Path(folder) if folder else None)
         if action == "system-prompt":
             require(isinstance(data.get("template"), str) and isinstance(data.get("expected"), str),
                     "Supply the original and edited system prompt as text.")
