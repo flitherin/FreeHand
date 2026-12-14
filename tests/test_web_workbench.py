@@ -201,6 +201,50 @@ def test_overview_commits_shows_the_branch_and_settings_is_one_window(client, ch
     assert not chrome_page.exceptions
 
 
+def test_system_prompt_editor_previews_imports_and_restores_without_changing_open_chat(client, chrome_page):
+    sid = create(client)
+    current = client.hub.controller(sid)
+    original = current.agent.prompt
+    start(chrome_page, client, sid)
+    assert chrome_page.eval("runCommand('/prompt')") == "ran"
+    editor = "document.querySelector('.workbench[data-section=prompt] textarea')"
+    preview = "document.querySelector('.prompt-preview')"
+    chrome_page.wait_for(f"Boolean({editor})")
+    assert chrome_page.eval(preview + ".textContent") == session.PROMPT.read_text()
+    custom = "Отвечай кратко. <b>Plain text</b>"
+    chrome_page.eval("const upload = document.querySelector('[data-section=prompt] input[type=file]'); "
+                     "const transfer = new DataTransfer(); "
+                     f"transfer.items.add(new File([{json.dumps(custom)}], 'prompt.md')); "
+                     "upload.files = transfer.files; upload.dispatchEvent(new Event('change'))")
+    chrome_page.wait_for(f"{editor}.value === {json.dumps(custom)}")
+    chrome_page.eval("document.querySelector('.workbench .section-tools button').click()")
+    draft = "{default_prompt}\n\n" + custom
+    assert chrome_page.eval(editor + ".value") == draft
+    assert chrome_page.eval(preview + ".textContent") == session.PROMPT.read_text() + "\n\n" + custom
+    assert chrome_page.eval(preview + ".childElementCount") == 0
+    chrome_page.eval("document.querySelector('nav button[data-tab=context]').click(); "
+                     "document.querySelector('nav button[data-tab=prompt]').click()")
+    chrome_page.wait_for(f"{editor}?.value === {json.dumps(draft)}")
+    assert not session.prompt_path().exists()
+    reset = "document.querySelector('.workbench .settings-actions button')"
+    save = "document.querySelector('.workbench .settings-actions .ink')"
+    assert chrome_page.eval(f"{save}.click(); {reset}.disabled")
+    chrome_page.wait_for(f"{save}.hidden && !{reset}.disabled")
+    assert session.read_prompt() == draft
+    chrome_page.eval(reset + ".click()")
+    chrome_page.wait_for("Boolean(document.querySelector('dialog.stacked[open] .danger'))")
+    chrome_page.eval("document.querySelector('dialog.stacked[open] .btn:not(.danger)').click()")
+    chrome_page.wait_for("!document.querySelector('dialog.stacked[open]')")
+    assert session.read_prompt() == draft
+    chrome_page.eval(reset + ".click()")
+    chrome_page.wait_for("Boolean(document.querySelector('dialog.stacked[open] .danger'))")
+    chrome_page.eval("document.querySelector('dialog.stacked[open] .danger').click()")
+    chrome_page.wait_for(f"{editor}.value === ''")
+    assert not session.prompt_path().exists()
+    assert current.agent.prompt == original and current.agent.meta["model_calls"] == 0
+    assert not chrome_page.exceptions
+
+
 def test_context_settings_are_opt_in_and_save_current_or_new_defaults(client, chrome_page):
     sid = create(client)
     start(chrome_page, client, sid)

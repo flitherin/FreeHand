@@ -361,7 +361,7 @@ def test_a_first_start_without_credentials_offers_the_ways_to_sign_in_and_takes_
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     work = tmp_path / "work"
     work.mkdir()
-    first = session.create(work, interactive=True)
+    first = session.create(work, interactive=True, template="One session only.")
     drv = Session(first, work)
     drv.asked("Set up Freehand")
     drv.send("\x1b[B\x1b[B\r")                                    # Paste an Anthropic API key
@@ -375,6 +375,7 @@ def test_a_first_start_without_credentials_offers_the_ways_to_sign_in_and_takes_
     assert cfg["provider"] == "anthropic" and session.credentials_problem(cfg) is None
     assert cfg["project_instructions"] is False                   # an untrusted folder stays untrusted
     assert drv.app.dir != first and not first.exists()
+    assert (drv.app.dir / "prompt.md").read_text() == "One session only." + session.INTERACTIVE_NOTE
     drv.quit()
     for f in isolated_home.rglob("*"):                            # the key is in auth.json and nowhere else
         if f.is_file() and f.name != "auth.json":

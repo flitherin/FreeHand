@@ -1346,6 +1346,9 @@ dialog.settings .wb-field > span { flex: 1; min-width: 0; font-size: 14px; color
 dialog.settings .wb-field > span small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5;
   color: var(--muted); font-weight: 400; }
 dialog.settings .wb-field:has(textarea) { flex-direction: column; align-items: stretch; gap: 10px; padding: 16px 20px; }
+dialog.settings [data-section="prompt"] :is(.section-head, .section-tools, .settings-actions) { flex-wrap: wrap; }
+dialog.settings .prompt-preview { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 38vh; overflow: auto;
+  font: 13px/1.6 var(--mono); color: var(--ink); }
 dialog.settings .appearance-row > span { flex: 1; font-weight: 500; }
 
 /* controls in a row: pills of one height */

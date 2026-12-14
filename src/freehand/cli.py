@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -568,7 +569,7 @@ def ask_trust(cwd: Path) -> bool | None:
 
 
 def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = False, *, cont: bool = False,
-              resume: str | None = None) -> int:
+              resume: str | None = None, template: str | None = None) -> int:
     """Headless: one task, activity on stderr, the model's final reply on stdout. With *cont* or *resume* the
     task is the next message of an earlier session; `-` reads the task from standard input."""
     from rich.console import Console
@@ -605,7 +606,7 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
         if not trusted and (session.project_files(cwd) or session.skills(cwd) != session.skills(cwd, project=False)):
             # Nobody is asked here, so without this line the project's instructions would just quietly be missing.
             print(UNTRUSTED_HEADLESS, file=sys.stderr)
-        d = session.create(cwd, interactive=False, overrides=overrides)
+        d = session.create(cwd, interactive=False, overrides=overrides, template=template)
         agent = runtime.Agent(d)
         agent.load_config()
         problem = session.credentials_problem(agent.cfg)
@@ -629,7 +630,8 @@ def run_print(task: str, cwd: Path, overrides: dict[str, Any], as_json: bool = F
     return rc
 
 
-VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-base", "--api-key-env"}
+VALUE_OPTIONS = {"-p", "--print", "--model", "--effort", "--provider", "--api-base", "--api-key-env",
+                 "--system-prompt", "--system-prompt-file"}
 
 
 def first_message(argv: list[str], commands: set[str]) -> tuple[list[str], str | None]:
@@ -699,7 +701,7 @@ def run_interactive(cwd: Path, args: argparse.Namespace, overrides: dict[str, An
     if d is None:
         if session.trust(cwd) is None and ask_trust(cwd) is None:
             return 0
-        d = session.create(cwd, interactive=True, overrides=overrides)
+        d = session.create(cwd, interactive=True, overrides=overrides, template=args.system_prompt)
     app = ui.Interactive(d, cwd, first=getattr(args, "first", None), overrides=overrides)
     if resumed:
         bound = [k for k in ("provider", "api_base", "api_key_env") if k in overrides]
@@ -804,6 +806,57 @@ def cmd_trace(args: argparse.Namespace) -> int:
                 else f"failed: {o.get('status') or o.get('error_type') or 'no answer'}" if o else "no outcome (cut short)")
         print(f"{n:>4}  {rec['turn']:>4}  {rec['items']:>5}  {len(rec['add']):>4}  {what}")
     print("freehand trace ID --request N prints a request exactly as sent; --verify checks them all.")
+    return 0
+
+
+def edit_prompt() -> str:
+    """Edit a draft so cancelling the editor or failing validation leaves the saved template alone."""
+    from freehand import session
+    original = session.read_prompt()
+    initial = original or session.DEFAULT_PROMPT_MARKER + "\n\n"
+    try:
+        editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
+        if not editor:
+            raise ValueError("Set $VISUAL or $EDITOR to a text editor.")
+        with tempfile.TemporaryDirectory(prefix="prompt-draft-", dir=auth.home()) as folder:
+            draft = Path(folder) / "system-prompt.md"
+            draft.write_text(initial, encoding="utf-8")
+            if subprocess.call([*editor, str(draft)]) != 0:
+                raise session.SettingsError("The editor exited unsuccessfully. The system prompt is unchanged.")
+            try:
+                edited = session.read_prompt(draft)
+                if edited == initial or edited == original:
+                    return "The system prompt is unchanged."
+                session.save_prompt(edited, expected=original)
+            except session.SettingsError as exc:
+                if not draft.is_file():
+                    raise
+                saved = draft.replace(auth.home() / (draft.parent.name + ".md"))
+                raise session.SettingsError(f"{exc} Draft kept at {saved}.") from None
+    except (OSError, ValueError) as exc:
+        raise session.SettingsError(f"Cannot edit the system prompt. {exc}") from None
+    return "System prompt saved for new sessions." if edited else "Default system prompt restored for new sessions."
+
+
+def cmd_prompt(args: argparse.Namespace) -> int:
+    from freehand import session
+    if args.edit:
+        print(edit_prompt())
+    elif args.reset:
+        session.save_prompt("")
+        print("Default system prompt restored for new sessions.")
+    elif args.source is not None:
+        if args.source == "-":
+            stream = getattr(sys.stdin, "buffer", sys.stdin)
+            template = session.prompt_template(stream.read(session.PROMPT_LIMIT + 1))
+        else:
+            template = session.read_prompt(Path(args.source).expanduser())
+        if not template:
+            raise session.SettingsError("Empty system prompt. Use freehand prompt --reset to restore the default.")
+        session.save_prompt(template)
+        print("System prompt saved for new sessions.")
+    else:
+        sys.stdout.write(session.read_prompt() if args.raw else session.base_prompt())
     return 0
 
 
@@ -1217,6 +1270,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fork", "--fork-session", dest="fork", action="store_true",
                         help="with --resume or -c: go on in a copy of the session, leaving it as it was")
     parser.add_argument("--model", dest="session_model", help="model for this session")
+    prompt = parser.add_mutually_exclusive_group()
+    prompt.add_argument("--system-prompt", metavar="TEXT", help="base system prompt for this new session only. "
+                        "Include {default_prompt} to keep the built-in instructions")
+    prompt.add_argument("--system-prompt-file", metavar="FILE", type=Path,
+                        help="read this new session's system prompt from a UTF-8 file")
     parser.add_argument("--effort", dest="session_effort", choices=["none", "low", "medium", "high", "xhigh", "max"],
                         help="reasoning effort for this session, among those the model takes (none: thinking off)")
     parser.add_argument("--provider", choices=list(providers.PROVIDERS),
@@ -1273,6 +1331,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--output", help="--request: write to this file instead of stdout")
     p.set_defaults(func=cmd_trace)
     sub.add_parser("skills", help="list the skills a session here is told about").set_defaults(func=cmd_skills)
+    prompt_parser = sub.add_parser("prompt", help="show or change the base system prompt for new sessions",
+                                   description="Show the base system prompt. Include {default_prompt} once in a "
+                                               "custom template to keep Freehand's built-in instructions.")
+    prompt_parser.set_defaults(func=cmd_prompt)
+    options = prompt_parser.add_mutually_exclusive_group()
+    options.add_argument("--edit", action="store_true", help="edit a draft in $VISUAL or $EDITOR")
+    options.add_argument("--set", dest="source", metavar="FILE", help="import a UTF-8 file, or - for standard input")
+    options.add_argument("--reset", action="store_true", help="remove the custom prompt")
+    options.add_argument("--raw", action="store_true", help="print the saved template without expanding it")
     p = sub.add_parser("mcp", help="MCP servers: list, add, remove; `tools` and `call` reach one from a command")
     p.set_defaults(func=cmd_mcp)
     m = p.add_subparsers(dest="action")
@@ -1339,15 +1406,25 @@ def main(argv: list[str] | None = None) -> int:
     args.first = first
     if first is not None and args.task is not None:
         parser.error(f"give the task once: after -p, or as {first!r} without -p")
+    if args.system_prompt is not None or args.system_prompt_file is not None:
+        if args.command or args.cont or args.resume is not None:
+            parser.error("a system prompt override applies only when starting a new session")
     from freehand import session
     try:
         if args.command != "web":  # The browser's recovery panel must open even with a broken config.
             session.read_settings()
-    except session.SettingsError as exc:             # going on would mean the defaults, and writing over the file
+        return dispatch(args)
+    except session.SettingsError as exc:
         print(exc, file=sys.stderr)
         return 2
+
+
+def dispatch(args: argparse.Namespace) -> int:
+    from freehand import session
     if args.command:
         return int(args.func(args))
+    if args.system_prompt_file is not None:
+        args.system_prompt = session.read_prompt(args.system_prompt_file.expanduser())
     cwd = Path.cwd()
     overrides = {k: v for k, v in (("model", args.session_model), ("reasoning_effort", args.session_effort),
                                     ("provider", args.provider), ("api_base", args.api_base),
@@ -1365,7 +1442,8 @@ def main(argv: list[str] | None = None) -> int:
                   f"The reasoning effort of {probe.get('model')} cannot be set.", file=sys.stderr)
             return 2
     if args.task is not None:
-        return run_print(args.task, cwd, overrides, args.json, cont=args.cont, resume=args.resume)
+        return run_print(args.task, cwd, overrides, args.json, cont=args.cont, resume=args.resume,
+                         template=args.system_prompt)
     return run_interactive(cwd, args, overrides)
 
 if __name__ == "__main__":

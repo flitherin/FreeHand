@@ -76,6 +76,7 @@ COMMAND_GROUPS = [
         "/logout": "remove the ChatGPT sign-in or a saved API key",
         "/mcp": "your MCP servers and their tools",
         "/skills": "the skills a new session here is told about",
+        "/prompt": "edit the system prompt for new sessions in $EDITOR",
         "/theme": "dark or light colours, or auto (the terminal's)",
         "/vim": "vim keys in the input, or back to the usual ones",
         "/mouse": "turn mouse capture off (the terminal selects) or back on (wheel scrolls, drag copies)",
@@ -2537,6 +2538,14 @@ class Interactive:
             self.fork()
         elif cmd == "/status":
             self.status()
+        elif cmd == "/prompt":
+            try:
+                message = cli.edit_prompt()
+            finally:
+                if self.log is not None:
+                    sys.stdout.write("\x1b[?1049h")
+                    sys.stdout.flush()
+            self.say(message, "dim")
         elif cmd == "/context":
             editor = os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi"
             path = self.dir / "transcript.json"
@@ -2771,7 +2780,7 @@ class Interactive:
         if self.agent.items or self.busy:
             return False
         before = self.dir
-        d = session.create(self.cwd, interactive=True, overrides=self.permissions())
+        d = session.create(self.cwd, interactive=True, overrides=self.permissions(), prompt_from=before)
         cfg = json.loads((d / "config.json").read_text(encoding="utf-8"))
         usable = session.credentials_problem(cfg) is None
         discard(before if usable else d)

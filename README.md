@@ -53,6 +53,11 @@ them well: with weaker models, traditional harnesses still do better ([Results](
 
 ## Install
 
+**Running this fork** · From the checkout, use `uv sync --locked` and `uv run freehand web`.
+Open **Settings → System prompt** or run `uv run freehand prompt --edit` to customize new sessions.
+See [System prompt](docs/config.md#system-prompt) or [инструкцию на русском](docs/system-prompt.ru.md).
+The release downloads and install commands below are for upstream Freehand.
+
 Supported platforms: **macOS and Linux**. The CLI and web interface also run in Linux under WSL2.
 **Native Windows: coming soon.** Desktop builds target macOS (Apple Silicon and Intel) and Linux (x64);
 see [desktop/README.md](desktop/README.md) for build details.

@@ -26,13 +26,14 @@ from freehand.runtime import auth, providers
 from freehand.runtime.agent import DEFAULT_CONFIG, base_model
 
 PROMPT = Path(__file__).resolve().parent / "prompt.md"
+PROMPT_LIMIT = 128 * 1024
+DEFAULT_PROMPT_MARKER = "{default_prompt}"
 DEFAULT_MODEL = "gpt-6.1-sol"
 DEFAULT_MODELS = {providers.RESPONSES: DEFAULT_MODEL, providers.ANTHROPIC: "claude-opus-5-5", providers.CHAT: None,
                   providers.COPILOT: "auto"}
 DEFAULT_CATALOG_URL = "https://models.dev/api.json"
 TRASHED_AT = ".trashed-at"
-# Appended to the system prompt in web and desktop sessions only, the interfaces that render Markdown images; the
-# terminal interface and headless runs keep prompt.md as the paper gives it.
+# Appended to the system prompt in web and desktop sessions only, the interfaces that render Markdown images.
 DISPLAY_NOTE = ("\n## Displaying images\n\n"
                 "In the web and desktop interfaces, show a local image in your reply with "
                 "`![description](path/to/image.png)`.\n"
@@ -40,7 +41,7 @@ DISPLAY_NOTE = ("\n## Displaying images\n\n"
                 "session directory,\n"
                 "or system temporary directory. Adding an image to your transcript lets you inspect it; it does not "
                 "display it in your\nreply.\n")
-# Appended to the system prompt in interactive sessions only; headless runs use prompt.md unchanged.
+# Appended to the system prompt in interactive sessions only.
 INTERACTIVE_NOTE = ("\nThis is an interactive session with a person. A reply without a tool call ends your turn and is "
                     "shown to them; their next message continues the session.\n")
 USER_SETTINGS = ("model", "reasoning_effort", "api_base", "auth", "api_key_env", "bash_timeout_s", "request_extra",
@@ -149,7 +150,7 @@ def sessions_dir() -> Path:
 
 
 class SettingsError(ValueError):
-    """config.json is there but cannot be used; the message says where and why."""
+    """A user setting cannot be used. The message says where and why."""
 
 
 def settings_path() -> Path:
@@ -229,11 +230,73 @@ def _settings_lock() -> Iterator[None]:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
 
-def _atomic_write_json(path: Path, data: Any) -> None:
+def _atomic_write_text(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex[:6]}.tmp")
-    tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _atomic_write_json(path: Path, data: Any) -> None:
+    _atomic_write_text(path, json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+
+
+def prompt_path() -> Path:
+    return auth.home() / "system-prompt.md"
+
+
+def prompt_template(text: str | bytes) -> str:
+    """Validate a template without expanding runtime placeholders or interpreting other braces."""
+    try:
+        raw = text if isinstance(text, bytes) else text.encode("utf-8")
+        if len(raw) > PROMPT_LIMIT:
+            raise SettingsError(f"The system prompt exceeds {PROMPT_LIMIT // 1024} KiB.")
+        text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    except UnicodeError:
+        raise SettingsError("The system prompt must be UTF-8 text.") from None
+    if "\0" in text:
+        raise SettingsError("The system prompt cannot contain NUL characters.")
+    if text.count(DEFAULT_PROMPT_MARKER) > 1:
+        raise SettingsError(f"Use {DEFAULT_PROMPT_MARKER} at most once in the system prompt.")
+    return text if text.strip() else ""
+
+
+def read_prompt(path: Path | None = None) -> str:
+    source = path if path is not None else prompt_path()
+    try:
+        with source.open("rb") as stream:
+            return prompt_template(stream.read(PROMPT_LIMIT + 1))
+    except FileNotFoundError:
+        if path is None:
+            return ""
+        raise SettingsError(f"System prompt file {source} does not exist.") from None
+    except (OSError, SettingsError) as exc:
+        raise SettingsError(f"{source}: {exc}") from None
+
+
+def save_prompt(text: str, *, expected: str | None = None) -> str:
+    template = prompt_template(text)
+    path = prompt_path()
+    try:
+        with _settings_lock():
+            if expected is not None and read_prompt() != expected:
+                raise SettingsError("The system prompt changed elsewhere. Copy your edits and reopen the editor.")
+            if template:
+                _atomic_write_text(path, template)
+            else:
+                path.unlink(missing_ok=True)
+    except OSError as exc:
+        raise SettingsError(f"Cannot save {path} ({exc}).") from None
+    return template
+
+
+def base_prompt(template: str | None = None) -> str:
+    template = read_prompt() if template is None else prompt_template(template)
+    default = PROMPT.read_text(encoding="utf-8")
+    return template.replace(DEFAULT_PROMPT_MARKER, default) if template else default
 
 
 def write_settings(data: dict[str, Any]) -> None:
@@ -572,7 +635,14 @@ def new_config(cwd: Path, *, interactive: bool, overrides: dict[str, Any] | None
 
 
 def create(cwd: Path | None, *, interactive: bool, overrides: dict[str, Any] | None = None,
-           project: bool = True, worktree: dict[str, Any] | None = None, web: bool = False) -> Path:
+           project: bool = True, worktree: dict[str, Any] | None = None, web: bool = False,
+           template: str | None = None, prompt_from: Path | None = None) -> Path:
+    """Snapshot the new session's instructions, or inherit another session's complete prompt unchanged."""
+    if prompt_from is not None and (prompt_from / "prompt.md").is_file():
+        prompt = (prompt_from / "prompt.md").read_bytes()
+    else:
+        base = base_prompt(template if prompt_from is None else "")
+        prompt = (base + (DISPLAY_NOTE if web else "") + (INTERACTIVE_NOTE if interactive else "")).encode("utf-8")
     sid = time.strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     d = sessions_dir() / sid
     d.mkdir(parents=True)
@@ -581,9 +651,7 @@ def create(cwd: Path | None, *, interactive: bool, overrides: dict[str, Any] | N
         # Outside the session: trashing its conversation must not remove files a branch still works on.
         cwd = (auth.home() / "workspaces" / sid).resolve()
         cwd.mkdir(parents=True)
-    prompt = PROMPT.read_text(encoding="utf-8")
-    prompt += DISPLAY_NOTE if web else ""
-    (d / "prompt.md").write_text(prompt + (INTERACTIVE_NOTE if interactive else ""), encoding="utf-8")
+    (d / "prompt.md").write_bytes(prompt)
     config = new_config(cwd, interactive=interactive, overrides=overrides)
     # Decided once, when the session starts: a folder the person has not said they trust keeps its AGENTS.md and
     # project skills out of the context, wherever the session was started from.
@@ -706,8 +774,8 @@ def fork(d: Path, items: list[dict[str, Any]] | None = None, messages: list[dict
         items = _transcript_items(d)
     src = info(d)
     new = create(Path(src.get("cwd") or Path.cwd()), interactive=bool(src.get("interactive", True)),
-                 project=project_path(src) is not None)
-    for name in ("config.json", "prompt.md", "snapshots.json"):
+                 project=project_path(src) is not None, prompt_from=d)
+    for name in ("config.json", "snapshots.json"):
         if (d / name).exists():
             shutil.copy2(d / name, new / name)
     for name in ("images", "snapshots.git"):

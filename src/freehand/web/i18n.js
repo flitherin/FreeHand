@@ -441,6 +441,10 @@
     "The services that run your models. Keys stay on this computer.": "运行模型的服务。密钥只保存在这台电脑上。",
     "What happens when a long conversation outgrows the model's context window.":
       "长对话超出模型上下文窗口时的处理方式。",
+    "System prompt": "系统提示词",
+    "edit the system prompt for new conversations": "编辑新会话的系统提示词",
+    "Base instructions for new conversations in every project. Existing chats keep theirs.":
+      "所有项目中新会话的基础指令。已有会话保留原来的指令。",
     "Tools from MCP servers. The model reaches them from bash with freehand mcp.":
       "来自 MCP 服务器的工具。模型通过 bash 中的 freehand mcp 使用它们。",
     "Instructions you keep for particular kinds of task, read by the model when one matches.":

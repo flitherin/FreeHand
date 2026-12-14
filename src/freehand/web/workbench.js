@@ -5,6 +5,7 @@
     ["preview", "Web preview", "网页预览"], ["tasks", "Activity", "活动"], ["workspaces", "Workspaces", "工作空间"],
     ["usage", "Usage", "用量"], ["trash", "Trash", "废纸篓"],
     ["skills", "Skills", "技能管理"], ["appearance", "Appearance", "外观"],
+    ["prompt", "System prompt", "系统提示词"],
     ["health", "About", "关于"], ["compaction", "Context", "上下文"], ["shortcuts", "Shortcuts", "快捷键"]];
   const prefs = recall("freehand.appearance", { language: "en", font: "system", size: 14, density: "comfortable" });
   // The active language may change after the startup preferences were loaded.
@@ -26,6 +27,7 @@
   const filesAt = new Map();                          // the Files list's folder and options, per conversation
   // pages of the settings window (the workbench draws them there) and the settings tab each is on
   const settingsTab = { workspaces: "workspaces", usage: "usage", trash: "trash",
+    prompt: "prompt",
     skills: "skills", appearance: "appearance", health: "about", compaction: "context", shortcuts: "shortcuts" };
   const button = (text, run, cls = "") => {
     const node = el("button", "btn " + cls, text);
@@ -1211,6 +1213,91 @@
       if (!data.items.length) body.append(el("div", "card empty", tr("Trash is empty.", "废纸篓是空的。")));
       body.append(text(tr("Restoring brings back the history, attachments and snapshots. Deleting for good does not "
         + "touch the files a conversation changed.", "恢复会带回记录、附件与快照。永久删除不会改动会话改过的文件。")));
+    },
+    async prompt(body, sid, draft) {
+      if (draft.saving) await draft.saving;
+      const data = draft.original || await request("system-prompt");
+      if (!active(body)) return;
+      const editor = field(tr("Prompt template", "提示词模板"), draft.text ?? data.template, "textarea");
+      const input = editor.input;
+      input.rows = 10;
+      input.placeholder = tr("Leave empty to use Freehand’s built-in prompt.", "留空使用 Freehand 内置提示词。");
+      const preview = el("pre", "prompt-preview");
+      const status = el("span", "note");
+      status.setAttribute("role", "status");
+      const include = button(tr("Include built-in", "加入内置提示词"), () => {
+        input.setRangeText(data.marker + "\n\n", 0, 0, "end");
+        input.focus();
+        update();
+      });
+      const upload = el("input");
+      upload.type = "file";
+      upload.accept = ".md,.txt,text/plain,text/markdown";
+      upload.hidden = true;
+      upload.addEventListener("change", guard(async () => {
+        const file = upload.files[0];
+        upload.value = "";
+        if (!file) return;
+        if (file.size > data.limit) throw new Error(tr("File too large.", "文件过大。") + " " + size(data.limit));
+        const bytes = await file.arrayBuffer();
+        const template = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (!active(body) || draft.saving) return;
+        if (draft.original && !await danger(tr("Replace draft?", "替换草稿？"),
+          tr("Importing discards unsaved changes.", "导入会丢弃未保存的更改。"), tr("Import", "导入"))) return;
+        input.value = template;
+        update();
+      }));
+      const download = button(tr("Export", "导出"), () => {
+        saveBlob(new Blob([input.value.trim() ? input.value : data.marker], { type: "text/markdown" }),
+          "system-prompt.md");
+      });
+      const persist = async (template) => {
+        body.inert = true;
+        reset.disabled = save.disabled = true;
+        draft.saving = post("system-prompt", { template, expected: data.template });
+        try {
+          const saved = await draft.saving;
+          input.value = data.template = saved.template;
+          update();
+          toast(tr("System prompt saved for new conversations", "已保存新会话的系统提示词"));
+        } finally {
+          draft.saving = null;
+          reset.disabled = save.disabled = false;
+          body.inert = false;
+        }
+      };
+      const reset = button(tr("Restore default", "恢复默认"), async () => {
+        if (!await danger(tr("Restore the built-in prompt?", "恢复内置提示词？"),
+          tr("This removes the saved template and discards your edits.", "已保存的模板和当前编辑将被清除。"),
+          tr("Restore", "恢复"))) return;
+        await persist("");
+      });
+      const save = button(tr("Save", "保存"), () => persist(input.value), "ink");
+      const update = () => {
+        const template = input.value.trim() ? input.value : "";
+        const dirty = template !== data.template;
+        draft.original = dirty ? data : null;
+        draft.text = dirty ? input.value : null;
+        const hasDefault = template.includes(data.marker);
+        include.hidden = hasDefault;
+        reset.hidden = !data.template && !dirty;
+        save.hidden = !dirty;
+        const mode = !template ? tr("Built-in", "内置") : hasDefault ? tr("Extends built-in", "扩展内置提示词")
+          : tr("Replaces built-in", "替换内置提示词");
+        status.textContent = mode + (dirty ? tr(" · Unsaved", " · 未保存") : "");
+        preview.textContent = template ? template.replace(data.marker, () => data.default) : data.default;
+      };
+      input.addEventListener("input", update);
+      update();
+      const controls = actions("", reset, save);
+      controls.prepend(status);
+      body.replaceChildren(heading(tr("Instructions", "指令"), include,
+        button(tr("Import…", "导入…"), () => upload.click()), download), upload, editor.wrap,
+        text(tr("Use {default_prompt} once to keep the built-in instructions. Without it, your text replaces them.",
+          "使用一次 {default_prompt} 保留内置指令。省略此标记会用你的文本替换内置指令。")), controls,
+        disclosure(tr("Preview base prompt", "预览基础提示词"), preview,
+          text(tr("Freehand fills in {transcript_path} and {image_part} and adds interface instructions at runtime.",
+            "Freehand 在运行时填入 {transcript_path} 和 {image_part}，并添加界面相关指令。"))));
     },
     async compaction(body) {
       const data = await request("advanced");

@@ -7,6 +7,7 @@ Freehand keeps everything under `~/.freehand/` (or `$FREEHAND_HOME`).
 | `config.json` | your settings: the defaults of new sessions, and how the interface looks |
 | `auth.json` | credentials (mode 0600): the ChatGPT sign-in and API keys saved with `freehand login` |
 | `AGENTS.md` | your own instructions, given to the model at the start of every session |
+| `system-prompt.md` | optional [system prompt template](#system-prompt) for new sessions |
 | `skills/` | your skills (see [Skills](usage.md#skills)) |
 | `sessions/` | one directory per session |
 | `workspaces/` | persistent working directories for No project sessions; kept when conversations are deleted |
@@ -376,6 +377,39 @@ See [Trust and permissions](usage.md#trust-and-permissions).
 | `notify` | `bell`, `system`, `off` | `bell` | what happens when a turn longer than 30 seconds ends |
 | `session_titles` | `auto`, `off` | `auto` | `auto` names a session after its first exchange, with one small call to its model (low effort, not counted in its cost); `off` keeps the first line of your first message. A name you give is never replaced |
 
+## System prompt
+
+Use **Settings → System prompt** in the browser or desktop app, or `/prompt` in a conversation. In the terminal,
+`freehand prompt --edit` opens a draft in `$VISUAL`, `$EDITOR` or `vi`. Changes apply to new sessions across projects,
+including headless runs. Use `/new` to start one. Resuming or branching keeps the session's own copy in `prompt.md`.
+
+To extend the built-in prompt, put `{default_prompt}` once where those instructions belong. For example, save
+the following in `~/.freehand/system-prompt.md` (or `$FREEHAND_HOME/system-prompt.md`).
+
+```markdown
+{default_prompt}
+
+Answer in the user's language. When you change code, list the tests you ran.
+```
+
+Omit the marker to replace the base instructions entirely. An empty or missing template uses the built-in prompt.
+Freehand still adds interface instructions and any enabled progress instructions. It fills in `{transcript_path}`
+and `{image_part}` for the session and provider. Other braces are literal. The preview shows the base instructions
+before those substitutions and additions. Project trust, `AGENTS.md` and skill discovery work as before.
+
+```bash
+freehand prompt                        # preview the base prompt
+freehand prompt --raw > my-prompt.md   # export the custom template, empty if none is set
+freehand prompt --set my-prompt.md     # import a nonempty template (use - for stdin)
+freehand prompt --reset                # remove the custom template
+freehand --system-prompt-file my-prompt.md -p 'Summarize this project'
+freehand --system-prompt 'You are a technical editor.'
+```
+
+The last two commands override the saved template for one new session. They cannot be used with `-c` or `--resume`.
+Use a UTF-8 text file up to 128 KiB. Only import instructions you trust. Prompts are saved with sessions and sent
+to the provider, so keep credentials out of them. Freehand never searches the project for a system prompt file.
+
 ## A session's own `config.json`
 
 Each session directory has a `config.json` with the settings it runs with, copied from the above when it is
@@ -394,7 +428,7 @@ numbers and usage totals remain cumulative. `max_cost_usd` still limits the tota
 |---|---|
 | `FREEHAND_HOME` | where all of the above lives, instead of `~/.freehand` |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | API keys; any other name can be set with `api_key_env` |
-| `VISUAL`, `EDITOR` | the editor `/context` and Ctrl-G open |
+| `VISUAL`, `EDITOR` | the editor `/prompt`, `/context` and Ctrl-G open |
 | `FREEHAND_INSTALL_SPEC` | for `install.sh`: what to install instead of the GitHub source, such as a local checkout |
 
 An entry of `mcp_servers` is `{"command": "...", "args": [...], "env": {...}}` for a server started as a process,

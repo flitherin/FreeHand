@@ -332,6 +332,9 @@ class Workbench:
                 require(not locked(record["path"]), "A session is working in this folder.", 409)
 
     def get(self, action: str, data: dict) -> dict:
+        if action == "system-prompt":
+            return {"template": session.read_prompt(), "default": session.base_prompt(""),
+                    "marker": session.DEFAULT_PROMPT_MARKER, "limit": session.PROMPT_LIMIT}
         if action == "connections":
             from freehand import connections
             return connections.overview()
@@ -496,6 +499,10 @@ class Workbench:
             return self._post(action, data)
 
     def _post(self, action: str, data: dict) -> dict:
+        if action == "system-prompt":
+            require(isinstance(data.get("template"), str) and isinstance(data.get("expected"), str),
+                    "Supply the original and edited system prompt as text.")
+            return {"template": session.save_prompt(data["template"], expected=data["expected"])}
         if action in ("connection", "connection-models"):
             from freehand import connections
             if action == "connection-models":

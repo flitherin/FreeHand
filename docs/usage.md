@@ -18,6 +18,7 @@ freehand --provider anthropic        # Claude through the Anthropic API (ANTHROP
 freehand --provider openai-chat --api-base https://openrouter.ai/api/v1 --model <id> --api-key-env OPENROUTER_API_KEY
 freehand models           # the models you can use (--provider for another provider's, --sync to refresh catalog)
 freehand skills           # the skills a session here is told about
+freehand prompt --edit    # customize the base system prompt for new sessions
 freehand acp              # ACP v1 over stdio for editors and other clients (see acp.md)
 freehand web              # the same sessions in a browser window (see below)
 freehand mcp              # MCP servers: list, add (--persistent for long-lived stdio), remove (see below)
@@ -94,6 +95,7 @@ sharing.
 | `/resume` keys | Ctrl-A every folder's sessions, Ctrl-R rename, Ctrl-D delete (to `~/.freehand/trash`) |
 | `/init`, `/review` | ask the model to write an AGENTS.md for this repository, or to review the uncommitted changes |
 | `/context` | open the model's editable transcript in `$EDITOR` |
+| `/prompt` | edit the [system prompt](config.md#system-prompt) for new sessions |
 | `/skills` | the skills this folder's sessions are told about |
 | `/diff` | what the files changed since your last message (`/diff all`: the whole session; `/diff PATH` for one) |
 | `/undo` | restore the files to before one of your messages, one turn at a time |
@@ -122,8 +124,9 @@ A turn longer than 30 seconds rings the terminal bell when it ends; set `"notify
 
 The first message of a session carries the environment (cwd, OS, shell, date, git root), your own
 `~/.freehand/AGENTS.md` if you keep one, every `AGENTS.md` from the repository root down to the current directory
-(`CLAUDE.md` where a directory has no `AGENTS.md`), and one line per skill. The system prompt is
-[`src/freehand/prompt.md`](../src/freehand/prompt.md): seven lines.
+(`CLAUDE.md` where a directory has no `AGENTS.md`), and one line per skill. The default system prompt is
+[`src/freehand/prompt.md`](../src/freehand/prompt.md). You can [extend or replace it](config.md#system-prompt)
+in **Settings → System prompt** or with `freehand prompt --edit`.
 
 ## Skills
 
@@ -346,6 +349,7 @@ is off when the working directory is your home directory.
 | `~/.freehand/auth.json` | credentials (mode 0600): the ChatGPT sign-in and saved API keys |
 | `~/.freehand/config.json` | your settings: every key is in [config.md](config.md) |
 | `~/.freehand/AGENTS.md` | your own instructions for every session |
+| `~/.freehand/system-prompt.md` | your optional system prompt template |
 | `~/.freehand/skills/` | your skills |
 | `~/.freehand/sessions/` | one directory per session: transcript, journal, call trace, its list of snapshots |
 | `~/.freehand/snapshots/` | one repository per folder worked in, holding the snapshots of all its sessions |

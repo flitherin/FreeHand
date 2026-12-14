@@ -1034,8 +1034,9 @@ class Controller:
                 raise ControlError("A context edit took the next message out of the transcript, so the conversation "
                                    "cannot be cut after this reply.")
             items = items[:cut]
-        d = session.create(self.cwd, interactive=True, project=session.project_path(session.info(self.dir)) is not None)
-        for name in ("config.json", "prompt.md", "snapshots.json"):
+        d = session.create(self.cwd, interactive=True, prompt_from=self.dir,
+                           project=session.project_path(session.info(self.dir)) is not None)
+        for name in ("config.json", "snapshots.json"):
             if (self.dir / name).exists():
                 shutil.copy2(self.dir / name, d / name)
         for name in ("images", "snapshots.git"):

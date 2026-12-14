@@ -361,6 +361,34 @@ def test_active_terminal_keeps_its_session_and_workspace(client, tmp_path):
     assert client.request(f"/api/sessions/{sid}/delete", {})[0] == 200
 
 
+def test_prompt_settings_only_affect_new_conversations_and_reject_stale_edits(client):
+    current = client.hub.controller(create(client))
+    commands = current.cwd / ".freehand" / "commands"
+    commands.mkdir(parents=True)
+    (commands / "prompt.md").write_text("From the project")
+    assert "prompt" not in {cmd["name"] for cmd in client.hub.commands(current.cwd, current)}
+    assert client.hub.expand(current, "/prompt") == "/prompt"
+    original = current.agent.prompt
+    status, data = get(client, "system-prompt")
+    assert status == 200 and data["template"] == "" and data["default"] == session.PROMPT.read_text()
+    assert post(client, "system-prompt", template=123, expected="")[0] == 400
+    assert post(client, "system-prompt", template="one")[0] == 400
+    template = "New chats only\n{default_prompt}"
+    status, saved = post(client, "system-prompt", template=template, expected="")
+    assert status == 200 and saved["template"] == template
+    assert get(client, "system-prompt")[1]["template"] == template
+    assert "New chats only" not in json.dumps(get(client, "advanced")[1])
+    assert post(client, "system-prompt", template="stale", expected="")[0] == 400
+    assert post(client, "system-prompt", template="{default_prompt}" * 2, expected=template)[0] == 400
+    assert current.agent.prompt == original
+    other = client.hub.controller(create(client, no_project=True))
+    expected = "New chats only\n" + data["default"] + session.DISPLAY_NOTE + session.INTERACTIVE_NOTE
+    assert (other.dir / "prompt.md").read_text() == expected
+    assert post(client, "system-prompt", template="", expected=template)[0] == 200
+    assert session.base_prompt() == data["default"]
+    assert other.agent.prompt.startswith("New chats only\n")
+
+
 def test_compaction_settings_defaults_validation_and_current_session(client):
     sid = create(client)
     config = {"enabled": True, "threshold_tokens": 100000, "reserve_tokens": 16384, "keep_recent_tokens": 20000,

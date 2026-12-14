@@ -4400,6 +4400,7 @@ const COMMANDS = [
      : toast("there is no session yet"))],
   ["/mcp", "MCP servers", () => openSettings("mcp")],
   ["/skills", "the skills a session here is told about", () => openSettings("skills")],
+  ["/prompt", "edit the system prompt for new conversations", () => openSettings("prompt")],
   ["/login", "sign in, or add an API key", () => openSettings("account")],
   ["/settings", "theme, notifications and the rest", () => openSettings("defaults")],
   ["/help", "keys and commands", () => help()],
@@ -5570,7 +5571,8 @@ const showContext = guard(async () => {
 
 // ---- settings -----------------------------------------------------------------------------------------------------
 const TABS = [["defaults", "General"], ["appearance", "Appearance"], ["shortcuts", "Shortcuts"],
-              ["account", "Models"], ["context", "Context"], ["mcp", "MCP servers"], ["skills", "Skills"],
+              ["account", "Models"], ["prompt", "System prompt"], ["context", "Context"],
+              ["mcp", "MCP servers"], ["skills", "Skills"],
               ["usage", "Usage"], ["workspaces", "Workspaces"], ["trash", "Trash"], ["about", "About"]];
 const SETTINGS_GROUPS = { mcp: "Tools", usage: "Data", about: "Freehand" };
 // what each page is for, under its title: one line, in the person's terms
@@ -5579,6 +5581,7 @@ const SETTINGS_HEADS = {
   appearance: ["Appearance", "Theme, type and spacing. The theme follows you to every window."],
   shortcuts: ["Shortcuts", "Keys for what you do most. Choose one and press the new keys."],
   account: ["Models", "The model new conversations use, and how Freehand reaches it. Open conversations keep theirs."],
+  prompt: ["System prompt", "Base instructions for new conversations in every project. Existing chats keep theirs."],
   context: ["Context", "What happens when a long conversation outgrows the model's context window."],
   mcp: ["MCP servers", "Tools from MCP servers. The model reaches them from bash with freehand mcp."],
   skills: ["Skills", "Instructions you keep for particular kinds of task, read by the model when one matches."],
@@ -5589,7 +5592,7 @@ const SETTINGS_HEADS = {
 };
 // the pages the workbench draws (its panels), in the one settings window rather than in a second one of their own
 const WORKBENCH_TABS = { context: "compaction", appearance: "appearance", shortcuts: "shortcuts",
-  usage: "usage", workspaces: "workspaces", trash: "trash" };
+  prompt: "prompt", usage: "usage", workspaces: "workspaces", trash: "trash" };
 
 // an option with a glyph shows only the glyph; its words stay in the button, for a screen reader and a tooltip
 function seg(options, current, change) {
@@ -5676,6 +5679,7 @@ async function openSettings(tab = null, adding = null) {
   const communicationScopes = {progress_updates: progressSession ? "current" : "defaults",
     next_question: progressSession ? "current" : "defaults"};
   const mcpDraft = { name: "", target: "", pairs: "" };
+  const promptDraft = {};
   await openDialog((box, done) => {
     const alive = () => dialog.open && dialogResolve === done;
     const close = el("button", "icon settings-close");
@@ -6003,7 +6007,10 @@ async function openSettings(tab = null, adding = null) {
         }
         return;
       }
-      if (WORKBENCH_TABS[tab]) { window.freehandWorkbench?.render(WORKBENCH_TABS[tab], pane); return; }
+      if (WORKBENCH_TABS[tab]) {
+        window.freehandWorkbench?.render(WORKBENCH_TABS[tab], pane, tab === "prompt" ? promptDraft : {});
+        return;
+      }
       panes[tab]();
       // a page of the workbench's with this one's own part: the person's skills above the rest, the service's
       // health below what this is
