@@ -299,6 +299,8 @@ class Controller:
                 "retry": self.retry, "transport_notice": self.transport_notice,
                 "elsewhere": bool(self.elsewhere and not self.busy),
                 "pinned": bool(info.get("pinned")), "archived": bool(info.get("archived")),
+                "folder": info.get("folder", ""), "tags": info.get("tags", []),
+                "cost_usd": m.get("cost_usd", 0) if m.get("cost_known", True) else None,
                 "image_max_bytes": attachments.budget(cfg),
                 "model": cfg.get("model"), "reasoning_effort": cfg.get("reasoning_effort"),
                 "efforts": session.model_efforts(cfg, self.pending.get("model") or cfg.get("model")),

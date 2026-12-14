@@ -511,6 +511,9 @@ class Workbench:
         return None
 
     def post(self, action: str, data: dict) -> dict:
+        if action == "compare":
+            from freehand import comparison
+            return comparison.compare(data, self.hub.cwd)
         if action in ("state", "endpoint-key", "advanced", "connection", "connection-models", "limits-install"):
             return self._post(action, data)
         with self.lock:

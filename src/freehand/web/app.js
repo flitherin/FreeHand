@@ -2499,6 +2499,9 @@ function commandPalette() {
           ...(matches("New conversation Start without a project") ? [{ label: "New conversation",
             detail: "Start without a project", run: () => newConversation() }] : []),
           ...(window.freehandWorkbench?.actions() || []).filter((a) => matches(a.label + " " + a.detail)),
+          ...modelList("favorites").filter((name) => matches(name + " Favorites")).map((name) => ({
+            label: name, detail: "Favorites", run: () => chooseModel(name),
+          })),
           ...COMMANDS.filter(([name, desc]) => matches(name + " " + desc)).map(([name, detail]) => ({
             label: name, detail, hint: name === "/new" ? `${MOD}N` : "", run: () => runCommand(name),
           })),
@@ -3029,6 +3032,7 @@ function sessionRow(s, meta) {
     popMenu(more, sessionMenu(s.id, s.title, s, more));
   });
   const name = el("span", "name", s.title || "(no title)");
+  if (s.tags?.length) name.append(el("small", "session-tags raw", " #" + s.tags.join(" #")));
   if (s.pinned) {
     const pin = icon("pin");
     pin.setAttribute("aria-label", "pinned");
@@ -3122,7 +3126,22 @@ function appendSessions(box, group) {
   const sessions = orderSessions(group.sessions);
   const at = sessions.findIndex((s) => s.id === view.session);
   const count = view.unfolded.has(group.path) ? sessions.length : Math.max(SHOWN, at + 1);
-  for (const s of sessions.slice(0, count)) box.append(sessionRow(s, when(s.updated)));
+  const folders = new Map();
+  for (const entry of sessions.slice(0, count)) {
+    if (entry.folder && !folders.has(entry.folder)) {
+      const folder = el("details", "chat-folder"), summary = el("summary", "raw", entry.folder);
+      const key = JSON.stringify([group.path, entry.folder]);
+      folder.open = !view.closedFolders?.has(key);
+      summary.onclick = () => {
+        view.closedFolders ??= new Set();
+        if (folder.open) view.closedFolders.add(key); else view.closedFolders.delete(key);
+      };
+      folder.append(summary);
+      folders.set(entry.folder, folder);
+      box.append(folder);
+    }
+    (folders.get(entry.folder) || box).append(sessionRow(entry, when(entry.updated)));
+  }
   if (!group.sessions.length) {
     const kind = group.path === null ? "conversations" : "sessions";
     box.append(el("div", "none", group.archived ? `Only archived ${kind}` : `No ${kind} yet`));
@@ -3320,6 +3339,7 @@ const showArchived = guard(async (p) => {
 function sessionMenu(id, title, flags = {}, anchor = $("more"), extra = []) {
   return [
     ["Rename", () => renameSession(id, title)],
+    ["Folder and tags", () => window.freehandStudio.organize(id, flags)],
     ...(flags.archived ? [] : [[flags.pinned ? "Unpin" : "Pin to the top", () => flagSession(id, "pinned",
                                                                                          !flags.pinned)]]),
     [flags.archived ? "Unarchive" : "Archive", () => flagSession(id, "archived", !flags.archived)],
@@ -4919,7 +4939,10 @@ function pickModelAndEffort() {
     }
     efforts.append(row);
   }
-  pop.append(search, list, efforts);
+  const compare = el("button", "btn compare-models", "Compare models");
+  compare.type = "button";
+  compare.onclick = () => { closeMenus(); window.freehandStudio.compare(); };
+  pop.append(search, list, efforts, compare);
   const place = () => {
     const box = anchor.getBoundingClientRect();
     const room = Math.max(box.top, innerHeight - box.bottom) - 16;
@@ -5879,6 +5902,17 @@ async function openSettings(tab = null, adding = null, libraryPage = "profiles")
       },
       mcp() {
         pane.append(el("h3", "", "Servers"));
+        const filter = el("input", "wb-filter");
+        filter.type = "search";
+        filter.placeholder = "Filter servers and tools";
+        const servers = [];
+        filter.oninput = () => {
+          for (const { row, tools } of servers) {
+            row.hidden = tools.hidden = !(row.textContent + tools.textContent).toLowerCase()
+              .includes(filter.value.toLowerCase());
+          }
+        };
+        if (data.mcp.length) pane.append(filter);
         for (const server of data.mcp) {
           const tools = el("div", "tools");
           const check = el("button", "btn", "Check");
@@ -5886,13 +5920,21 @@ async function openSettings(tab = null, adding = null, libraryPage = "profiles")
           check.title = "Ask the server which tools it offers";
           check.addEventListener("click", async () => {
             tools.textContent = "Asking…";
+            check.disabled = true;
             try {
               const found = await api(`/api/mcp/${encodeURIComponent(server.name)}/tools`);
               const lines = found.tools.map((t) => `${t.name}: ${(t.description || "").split("\n")[0]}`);
-              tools.textContent = lines.length ? lines.join("\n") : "It answers, and offers no tools.";
+              tools.replaceChildren();
+              if (!lines.length) tools.textContent = "It answers, and offers no tools.";
+              for (const tool of found.tools) {
+                const details = el("details", "mcp-tool raw");
+                details.append(el("summary", "", tool.name), el("p", "", tool.description || ""));
+                if (tool.inputSchema) details.append(el("pre", "", JSON.stringify(tool.inputSchema, null, 2)));
+                tools.append(details);
+              }
             } catch (err) {
               tools.textContent = err.message;
-            }
+            } finally { check.disabled = false; filter.oninput(); }
           });
           const remove = ask(`mcp:${server.name}`, `Remove ${server.name}?`, "Remove", async () => {
             if (await post("/api/mcp", { name: server.name, remove: true })) toast(`${server.name} removed`);
@@ -5900,6 +5942,7 @@ async function openSettings(tab = null, adding = null, libraryPage = "profiles")
           const row = card(server.name, server.target, ...(confirming === `mcp:${server.name}` ? [] : [check]),
                            ...remove);
           row.querySelector(".what span")?.classList.add("mono");
+          servers.push({ row, tools });
           pane.append(row, tools);
         }
         if (!data.mcp.length) pane.append(el("div", "card empty", "No MCP servers yet."));

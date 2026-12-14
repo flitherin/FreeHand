@@ -119,3 +119,51 @@ def test_edit_and_search_in_browser(client, chrome_page):
     page.wait_for("input.value === 'Important text'")
     assert client.hub.controller(sid).agent.meta["model_calls"] == 0
     assert not page.exceptions
+
+
+def test_compare_is_explicit_tool_free_and_ordered(client, chrome_page):
+    from fakes import FakeResponses, say
+    def respond(body):
+        return [say(body["model"] + " answer")]
+    fake = FakeResponses([respond, respond])
+    try:
+        session.save_setting("api_base", fake.url)
+        sid = create(client)
+        page = chrome_page
+        web.start(page, client, sid)
+        assert post(client, "compare", models=["same", "same"], question="test")[0] == 400
+        assert post(client, "compare", models=["a", "b"], question="test", scope="changed")[0] == 400
+        assert not fake.requests
+        page.eval("void freehandStudio.compare()")
+        page.eval("document.querySelectorAll('.comparison input').forEach((node, index) => "
+                  "node.value = 'model' + index); document.querySelector('.comparison textarea').value = 'test'; "
+                  "document.querySelector('.comparison .ink').click()")
+        page.wait_for("document.querySelectorAll('.comparison article').length === 2")
+        assert page.eval("Array.from(document.querySelectorAll('.comparison pre'), node => node.textContent)") == [
+            "model0 answer", "model1 answer"]
+        assert len(fake.requests) == 2
+        assert all(not request.get("tools") and len(request["input"]) == 1 for request in fake.requests)
+        assert client.hub.controller(sid).agent.meta["model_calls"] == 0
+        assert not page.exceptions
+    finally:
+        fake.close()
+
+
+def test_organize_search_and_usage(client, chrome_page):
+    sid = create(client)
+    session._atomic_write_json(session.sessions_dir() / sid / "messages.json", [{"time": 1, "text": "Task"}])
+    page = chrome_page
+    web.start(page, client, sid)
+    page.eval("void freehandStudio.organize(view.session, view.state)")
+    page.eval("document.querySelectorAll('dialog input').forEach((node, index) => "
+              "node.value = index ? '#review, review' : 'Backlog'); dialog.querySelector('form').requestSubmit()")
+    page.wait_for("!dialog.open && view.state.folder === 'Backlog'")
+    assert client.hub.search("#review")[0]["tags"] == ["review"]
+    assert client.hub.search("backlog")[0]["id"] == sid
+    assert page.eval("document.querySelector('.chat-folder summary').textContent") == "Backlog"
+    page.eval("keep('freehand.alertUSD', 1); setState({...view.state, context_window: 128000, context_share: .5})")
+    page.wait_for("$('context-meter').textContent === '50%'")
+    page.eval("setState({...view.state, cost_usd: 1.23})")
+    page.wait_for("$('context-meter').classList.contains('warning') && "
+                  "$('toasts').textContent.includes('Conversation budget reached')")
+    assert not page.exceptions

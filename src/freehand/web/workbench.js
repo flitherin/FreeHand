@@ -1211,7 +1211,15 @@
       filter.append(el("span", "", tr("Service", "服务")), select([["", tr("All services", "全部服务")],
         ...services.map((name) => [name, name])], service, (value) => { service = value; drawLimits(); draw(); }));
       filter.hidden = !services.length;
-      body.replaceChildren(filter, limitsBox, result,
+      const budget = field("Conversation alert (USD)", recall("freehand.alertUSD", ""), "number");
+      budget.input.min = "0"; budget.input.step = "0.01";
+      budget.input.addEventListener("change", () => {
+        if (!budget.input.reportValidity()) return;
+        keep("freehand.alertUSD", Number(budget.input.value) || 0);
+        window.freehandStudio.meter();
+      });
+      body.replaceChildren(filter, limitsBox, result, budget.wrap,
+        text("Warn in the open conversation at its estimated cost. Set zero to disable."),
         text(data.note, "lede fine-print"),
         text(tr("A conversation counts in the period it was last used in, whole; this is not an invoice. Not every "
           + "service reports its quota, and none is made up here.", "会话按最后使用时间整体计入；这不是账单。并非所有服务"

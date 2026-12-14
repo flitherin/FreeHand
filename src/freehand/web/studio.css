@@ -26,3 +26,22 @@ dialog.source-editor[open] { display: flex; flex-direction: column; gap: 12px; }
 .source-surface pre { color: var(--ink); pointer-events: none; scrollbar-color: transparent transparent; }
 .source-surface textarea { color: transparent; caret-color: var(--ink); }
 .source-surface textarea::selection { color: transparent; background: var(--select); }
+.chat-folder { margin-left: 5px; border-left: 1px solid var(--hair); padding-left: 5px; }
+.chat-folder summary { cursor: pointer; color: var(--muted); padding: 5px; overflow-wrap: anywhere; font-size: 12px; }
+.session-tags { color: var(--violet); font-size: 11px; }
+.mcp-tool { margin: 5px 0; overflow-wrap: anywhere; }
+.mcp-tool summary { cursor: pointer; font-family: var(--mono); }
+.mcp-tool pre { white-space: pre-wrap; }
+#composer .bar #context-meter { --tint: var(--violet); color: var(--tint); white-space: nowrap; font-size: 11px;
+  padding-inline: 4px; flex: none; }
+#context-meter::before { content: ""; display: inline-block; margin-right: 4px; height: 12px; width: 12px;
+  vertical-align: -2px; background: conic-gradient(var(--tint) var(--used), var(--hair) 0); border-radius: 50%;
+  mask: radial-gradient(circle, transparent 42%, black 46%); }
+#composer .bar #context-meter.warning { --tint: var(--amber); }
+dialog.comparison { width: min(92vw, 940px); max-width: 94vw; }
+.comparison-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.comparison-grid article { border-radius: 12px; background: var(--codebg); padding: 12px; overflow-wrap: anywhere; }
+.comparison-grid pre { white-space: pre-wrap; font: inherit; }
+.comparison :is(input, textarea) { width: 100%; padding: 10px; color: var(--ink); border: 1px solid var(--hair);
+  border-radius: 8px; background: var(--bg); min-width: 0; }
+@media (max-width: 640px) { .comparison-grid { grid-template-columns: minmax(0, 1fr); } }

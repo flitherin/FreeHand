@@ -366,6 +366,7 @@ class Hub:
         folder = session.project_path(s)
         return {"id": s["id"], "title": s.get("title") or "", "updated": s["updated"], "asked": s["asked"],
                 "project": Path(folder).name if folder else "No project",
+                "folder": s.get("folder", ""), "tags": s.get("tags", []),
                 "branch": (s.get("worktree") or {}).get("branch") or "",
                 "calls": s.get("turns", 0), "busy": bool(c and (c.busy or c.elsewhere)),
                 "pinned": bool(s.get("pinned")), "archived": bool(s.get("archived"))}
@@ -399,7 +400,8 @@ class Hub:
             title = s.get("title") or ""
             line = ""
             project = self.row(s)["project"]
-            if needle not in title.lower() and needle not in project.lower():
+            labels = " ".join([s.get("folder", ""), *("#" + tag for tag in s.get("tags", []))])
+            if needle not in title.lower() and needle not in project.lower() and needle not in labels.lower():
                 d = session.sessions_dir() / s["id"]
                 try:
                     raw = (d / "log" / "journal.jsonl").read_text(encoding="utf-8", errors="replace")
@@ -964,7 +966,8 @@ class Handler(BaseHTTPRequestHandler):
                     tools = client.tools()
             except mcp.McpError as exc:
                 raise ApiError(502, f"{parts[2]}: {exc}") from None
-            self.json({"tools": [{"name": t["name"], "description": str(t.get("description") or "").strip()[:400]}
+            self.json({"tools": [{"name": t["name"], "description": str(t.get("description") or "").strip()[:400],
+                                  "inputSchema": t.get("inputSchema")}
                                  for t in tools]})
         elif len(parts) == 3 and parts[:2] == ["api", "sessions"]:
             c = hub.controller(parts[2])
@@ -1245,6 +1248,20 @@ class Handler(BaseHTTPRequestHandler):
                 # the message's images, for the input (or to send again): they stay in the session's folder
                 pictures = asked[0].get("pictures", []) if asked and done["conversation"] else []
                 return {**done, "pictures": pictures, "state": c.state(), "history": history(c.dir)}
+            if action == "organize":
+                folder, tags = data.get("folder", ""), data.get("tags", [])
+                if (not isinstance(tags, list) or len(tags) > 15
+                        or not all(isinstance(value, str) and len(value) <= 60 and (not value or value.isprintable())
+                                   for value in [folder, *tags])):
+                    raise ApiError(400, "Use up to 15 tags and names under 61 characters.")
+                path = c.dir / "session.json"
+                with hub.lock:
+                    record = json.loads(path.read_text(encoding="utf-8"))
+                    record.update(folder=folder.strip(), tags=list(dict.fromkeys(tag.strip() for tag in tags
+                                                                                if tag.strip())))
+                    session._atomic_write_json(path, record)
+                c.emit({"type": "flags", "state": c.state()})
+                return {"state": c.state()}
             if action == "flag":
                 name = str(data.get("name"))
                 if name not in ("pinned", "archived"):

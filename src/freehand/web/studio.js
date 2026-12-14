@@ -268,7 +268,107 @@
     document.body.append(box);
     paint(); box.showModal(); editor.focus();
   });
-  const actions = () => Object.entries(pages).map(([page, label]) => ({ label, detail: "Library",
-    run: () => open(page) }));
-  window.freehandStudio = { library, actions, profile, profileChip, editFile };
+  const organize = (id, flags) => openDialog((box, done) => {
+    const form = el("form", "library-editor"), folder = el("input"), tags = el("input");
+    const field = (label, control) => {
+      const node = el("label", "wb-field");
+      node.append(el("span", "", label), control);
+      return node;
+    };
+    folder.maxLength = 60;
+    folder.value = flags.folder || "";
+    tags.value = (flags.tags || []).join(", ");
+    form.append(el("h2", "", "Folder and tags"), field("Folder", folder), field("Tags separated by commas", tags),
+      el("button", "btn ink", "Save"));
+    form.onsubmit = (event) => {
+      event.preventDefault();
+      guard(async () => {
+        const data = await api("/api/sessions/" + id + "/organize", { folder: folder.value,
+          tags: tags.value.split(",").map((value) => value.trim().replace(/^#/, "")).filter(Boolean) });
+        if (id === view.session) setState(data.state);
+        await loadOverview();
+        done(null);
+      })();
+    };
+    box.append(form);
+  });
+
+  const warned = new Set();
+  function meter() {
+    const chip = $("context-meter"), current = view.state;
+    const limit = Number(recall("freehand.alertUSD", 0));
+    const exceeded = limit > 0 && current?.cost_usd >= limit;
+    chip.hidden = !current || (!current.context_window && !exceeded);
+    if (chip.hidden) return;
+    const share = Math.min(100, Math.round(100 * (current.context_share || 0)));
+    chip.replaceChildren(el("span", "", exceeded ? "$!" : share + "%"));
+    chip.style.setProperty("--used", share + "%");
+    chip.classList.toggle("warning", exceeded || share >= 85);
+    chip.title = [current.context_window ? current.context_tokens + " / " + current.context_window : "",
+      current.cost].filter(Boolean).join(" · ");
+    chip.setAttribute("aria-label", "Context window");
+    chip.onclick = () => openSettings(exceeded ? "usage" : "context");
+    const key = view.session + "/" + limit;
+    if (exceeded && !warned.has(key)) {
+      warned.add(key);
+      toast("Conversation budget reached", ["Usage", () => openSettings("usage")]);
+    }
+  }
+  addEventListener("freehand-state", meter);
+
+  const compare = () => openDialog((box, done) => {
+    const scope = view.overview?.models_scope;
+    const models = [el("input"), el("input")], list = el("datalist"), question = el("textarea");
+    const connection = view.overview?.connection || "current";
+    const available = new Set([...modelList("favorites", connection),
+      ...(pickerConnection() === connection ? view.models || [] : [])]);
+    list.id = "compare-list";
+    for (const model of available) list.append(new Option(model, model));
+    const first = view.overview?.model || "";
+    models[0].value = first;
+    models[1].value = [...available].find((name) => name !== first) || "";
+    for (const [index, model] of models.entries()) {
+      model.setAttribute("list", list.id);
+      model.setAttribute("aria-label", "Model " + (index + 1));
+      model.required = true;
+    }
+    const form = el("form", "library-editor"), fields = el("div", "comparison-grid");
+    const output = el("div", "comparison-grid"), buttons = el("div", "row");
+    fields.append(...models);
+    question.required = true;
+    question.placeholder = "Ask both models";
+    question.maxLength = 32000;
+    const send = el("button", "btn ink", "Compare"), close = el("button", "btn", "Close");
+    close.type = "button";
+    close.onclick = () => done(null);
+    buttons.append(close, send);
+    const service = view.overview?.connection_names?.[connection] || view.overview?.service || connection;
+    form.append(el("h2", "", "Compare models"), el("strong", "raw", service),
+      el("p", "lede", "Two separate requests on the default connection may incur charges. Only your question is sent."),
+      list, fields, question, buttons, output);
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      if (send.disabled) return;
+      send.disabled = true;
+      output.replaceChildren(el("p", "lede", "Asking…"));
+      const names = models.map((model) => model.value.trim());
+      try {
+        const result = await api("/api/workbench/compare", { scope, models: names, question: question.value });
+        output.replaceChildren();
+        for (const [index, item] of result.answers.entries()) {
+          const column = el("article");
+          const cost = item.cost == null ? "—" : "$" + item.cost.toFixed(5);
+          column.append(el("strong", "raw", names[index]),
+            el("div", "note", item.tokens == null ? "" : item.tokens + " · " + cost),
+            item.text ? el("pre", "raw", item.text) : el("p", "wb-error", "No answer received"));
+          output.append(column);
+        }
+      } catch (error) { output.replaceChildren(el("p", "wb-error", error.message)); }
+      finally { send.disabled = false; }
+    };
+    box.append(form);
+  }, "comparison");
+  const actions = () => [{ label: "Compare models", detail: "Models", run: compare },
+    ...Object.entries(pages).map(([page, label]) => ({ label, detail: "Library", run: () => open(page) }))];
+  window.freehandStudio = { library, actions, profile, profileChip, editFile, organize, meter, compare };
 })();
