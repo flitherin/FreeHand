@@ -13,10 +13,15 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
-<p align="center"><sub>本文为译文；如与英文版 README 不一致，以英文版为准。</sub></p>
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <b>简体中文</b> ·
+  <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> ·
+  <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a>
+</p>
 
 # Freehand
+
+> 本页介绍 Microsoft 的原版 Freehand。请参阅 [flitherin/FreeHand 安装指南](README.md#install) 了解如何安装此分支。
 
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand 属于 AgentOpt 系列**，覆盖智能体系统的各个部分：[SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**。详见 [AgentOpt 系列主页](https://microsoft.github.io/SkillOpt/agentopt/)。

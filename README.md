@@ -1,174 +1,203 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-header-dark.svg?v=bold-2">
-    <img src="docs/assets/readme-header-light.svg?v=bold-2" alt="Freehand. Give the model a freehand!" width="640">
+    <img src="docs/assets/readme-header-light.svg?v=bold-2" alt="Freehand" width="640">
   </picture>
 </p>
 
 <p align="center">
-  <a href="https://microsoft.github.io/FreeHand/"><img alt="Project Page" src="https://img.shields.io/badge/project_page-FreeHand-FF8A2A?style=for-the-badge&labelColor=0B0B0C"></a>
-  <a href="https://arxiv.org/abs/2612.02442"><img alt="arXiv" src="https://img.shields.io/badge/arXiv-2612.02442-FF4A4A?style=for-the-badge&logo=arxiv&logoColor=white&labelColor=0B0B0C"></a>
-  <a href="https://pypi.org/project/freehand-ai/"><img alt="PyPI" src="https://img.shields.io/pypi/v/freehand-ai?style=for-the-badge&logo=pypi&logoColor=white&labelColor=0B0B0C&color=0E9FD8"></a>
-  <a href="pyproject.toml"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10+-D43DD0?style=for-the-badge&logo=python&logoColor=white&labelColor=0B0B0C"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
+  <b>English</b> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> ·
+  <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a>
 </p>
-
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
 
 # Freehand
 
-<!-- agentopt-series-line:start -->
-> 🧭 **Freehand is part of the AgentOpt series**, which covers each part of an agent system: [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. See the [AgentOpt series page](https://microsoft.github.io/SkillOpt/agentopt/).
-<!-- agentopt-series-line:end -->
+**[flitherin/FreeHand](https://github.com/flitherin/FreeHand)** is an independent fork of
+[Microsoft FreeHand](https://github.com/microsoft/FreeHand). Run a coding agent in your terminal or browser,
+give each project its own instructions, and keep reusable prompts and documents in a local library.
 
-<p align="center">
-  <a href="https://trendshift.io/repositories/392718?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-392718" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/392718/daily?language=Python" alt="microsoft%2FFreeHand | Trendshift" width="250" height="55"/></a>
-  <a href="https://trendshift.io/repositories/392718?utm_source=trendshift-badge&utm_medium=badge&utm_campaign=badge-trendshift-392718" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/392718/weekly?language=Python" alt="microsoft%2FFreeHand | Trendshift" width="250" height="55"/></a>
-</p>
+[Install](#install) · [Quick start](#quick-start) · [Custom prompts](#custom-prompts) ·
+[Backups](#backups) · [Русское руководство](README.ru.md)
 
-**An agent harness that leaves the decisions to the model.**
+> [!WARNING]
+> Freehand runs shell commands with your account's permissions, without a sandbox or approval prompts.
+> Use a [container or VM](docs/container.md) for untrusted code. Keep the local web address private.
 
-Freehand gives a frontier model a runtime description of about 200 words, one `bash` tool, and control over its own
-context. Against Codex, Claude Code, Gemini CLI, OpenCode, Pi and DeepSeek Harness, on five benchmarks with three model
-families, it scored highest and cost least in every setting we ran, and it was fastest on average.
+## What this fork adds
 
-**Use it with a frontier model.** Freehand leaves the decisions to the model, so it pays off when the model can make
-them well: with weaker models, traditional harnesses still do better ([Results](#results)).
-
-[Quick start](#quick-start) · [Paper](https://arxiv.org/abs/2612.02442) · [Usage](docs/usage.md) · [Gateways](docs/gateway.md) ·
-[Benchmarks](docs/benchmarks.md) · [Security](docs/security.md) · [Changelog](CHANGELOG.md)
-
-> Alpha. **Freehand has no sandbox:** the model's commands run with your permissions and nothing asks first. Use a
-> container or VM for code you do not trust ([how](docs/container.md)), and read the
-> [security model](docs/security.md).
-
-<p align="center">
-  <img src="docs/assets/readme-header-benchmarks.png" alt="Freehand versus first-party harnesses, OpenCode, Pi and DeepSeek Harness, averaged over five benchmarks with GPT-6-astra and Claude Opus 5.5: best mean score (63.2%), lowest mean cost per task ($3.41) and fastest mean normalized time per task (31.7 minutes).">
-</p>
-
-## News
-
-- **[2026.12]** ⭐ Thank you to everyone who starred Freehand! See them all on the [stargazers page](https://microsoft.github.io/FreeHand/stargazers/).
-- **[2026.12]** 📄 Released the [Freehand paper](https://arxiv.org/abs/2612.02442) and open-sourced `freehand-ai` on [PyPI](https://pypi.org/project/freehand-ai/).
+| Feature | Where to start |
+| --- | --- |
+| System prompts | Type `/prompt` to extend or replace the base instructions for new chats. |
+| Project profiles | Save a prompt, model and reasoning effort under **Library → Assistant profiles**. |
+| Custom commands | Use `$ARGUMENTS` in a message template and run it with a slash command. |
+| Knowledge base | Search local documents and insert the text you choose into a draft. |
+| File editor | Expand folders, edit UTF-8 files up to 512 KiB and save with `Ctrl+S` or `⌘S`. |
+| Chat organization | Choose **Folder and tags** in the chat menu. Search actions and favorites with `Ctrl+K` or `⌘K`. |
+| Model comparison | View two answers, token counts and estimated costs side by side. |
+| Usage alerts | Check the context meter and set a per-chat spending alert in **Settings → Usage**. |
+| Russian interface | Choose **Settings → Appearance → Language → Русский**. You can also set an accent color. |
+| Backups | Save conversations, profiles and selected preferences to a ZIP file with `freehand backup`. |
 
 ## Install
 
-**Running this fork** · From the checkout, use `uv sync --locked` and `uv run freehand web`.
-Open **Settings → System prompt** or run `uv run freehand prompt --edit` to customize new sessions.
-See [System prompt](docs/config.md#system-prompt) or [руководство по форку на русском](docs/fork.ru.md).
-The release downloads and install commands below are for upstream Freehand.
+Use this checkout for the features above. The `freehand-ai` package on PyPI and Microsoft's release downloads
+contain upstream Freehand. The fork requires Git, [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer.
 
-Supported platforms: **macOS and Linux**. The CLI and web interface also run in Linux under WSL2.
-**Native Windows: coming soon.** Desktop builds target macOS (Apple Silicon and Intel) and Linux (x64);
-see [desktop/README.md](desktop/README.md) for build details.
-
-On macOS or Linux:
+### Linux and macOS
 
 ```bash
-curl -LsSf https://raw.githubusercontent.com/microsoft/FreeHand/main/install.sh | sh
+git clone https://github.com/flitherin/FreeHand.git
+cd FreeHand
+uv sync --locked
+uv run freehand web
 ```
 
-Or install from [PyPI](https://pypi.org/project/freehand-ai/) (Python 3.10+):
+If a browser does not open, follow the local link printed in the terminal. Press `Ctrl+C` to stop the server.
 
-```bash
-pip install freehand-ai
-# or: uv tool install freehand-ai
+### Windows with WSL2
+
+The [upstream desktop notes](desktop/README.md#supported-platforms) list native Windows support as “coming soon”.
+The launcher in this fork runs the server in Ubuntu on WSL2 and opens your Windows browser.
+Install `uv` in Ubuntu. In PowerShell, clone the repo and open Ubuntu in the checkout.
+
+```powershell
+git clone https://github.com/flitherin/FreeHand.git
+Set-Location .\FreeHand
+wsl.exe -d Ubuntu
 ```
 
-The script installs [uv](https://docs.astral.sh/uv/) if it is missing, then Freehand with its own Python 3.12. If you
-already have uv, the same thing is `uv tool install --python 3.12 git+https://github.com/microsoft/FreeHand`.
-`freehand update` upgrades the uv tool installation. To work on Freehand itself, see [Development](#development).
+In the **Ubuntu shell**, run `uv sync --locked` once, then `exit` to return to PowerShell.
+Double-click [FreeHand.cmd](FreeHand.cmd) in File Explorer or run `.\FreeHand.cmd` from PowerShell.
+For another distribution, replace `Debian` in `.\Start-FreeHand.ps1 -Distribution Debian` with its name.
 
 ## Quick start
 
-### Terminal
+1. Open **Settings → Models** to connect a provider. You can configure prompts before signing in.
+2. Choose the project folder you want to work in. The web interface initially opens in the launch directory.
+3. Open **Settings → Library → Assistant profiles** to save a profile. **Project default** assigns it to this folder.
+4. Start a new chat. Choose **Profile** next to the message box to override the folder default for this chat.
 
-```bash
-freehand login            # Continue with ChatGPT (Plus or Pro); or an API key: freehand login openai | anthropic
-cd your/project
-freehand                  # interactive session in this directory
-freehand -c               # continue the last session here
-freehand -p "fix the failing test"   # headless: activity on stderr, the final summary on stdout
-freehand web              # the same sessions in a browser window
+### Custom prompts
+
+Open **Settings → System prompt** or type `/prompt`. Save a template like this one.
+
+```text
+{default_prompt}
+
+Explain changes in plain English. List the files you changed and the checks you ran.
 ```
 
-Every command, key, slash command and setting is in [docs/usage.md](docs/usage.md) and
-[docs/config.md](docs/config.md).
+Use `{default_prompt}` once to keep the built-in instructions. Omit it to replace the base prompt.
+Select **Global settings** to use this template if a project profile is active. Start a new conversation after
+saving. Existing chats and their branches keep the original instructions.
+
+Profiles support import, export and up to ten earlier versions. See [prompt settings](docs/config.md#system-prompt)
+and the [Russian walkthrough](docs/system-prompt.ru.md).
+
+To set the language of the replies, write that instruction in your prompt. The language picker changes the
+web and desktop interface. The terminal interface remains in English.
+
+### Library
+
+Open **Settings → Library** to reuse instructions and reference material.
+
+- In **Custom commands**, save a template named `explain` with the text `Explain $ARGUMENTS in two sentences.`
+  Type `/explain README.md` in chat to substitute the file name.
+- In **Knowledge base**, find a document and choose **Insert in draft**. Review the text before sending it.
+
+To search configured servers and tool descriptions, open **Settings → MCP servers**.
+
+### Terminal
+
+Activate the environment from the checkout. Replace `/path/to/your/project` with the folder you want to work in.
+
+```bash
+source .venv/bin/activate
+freehand login
+cd /path/to/your/project
+freehand
+```
+
+| Command | Purpose |
+| --- | --- |
+| `freehand -c` | Continue the last chat in this folder. |
+| `freehand -p "Explain how the tests are organized"` | Run a single task and print the final response. |
+| `freehand prompt --edit` | Edit the global template in your terminal editor. |
+| `freehand --profile "Review"` | Start a chat with a saved profile named `Review`. |
+| `freehand --system-prompt-file review.md` | Use a template file for one new session. |
+| `freehand web` | Open the browser interface with the same sessions and settings. |
+
+See the [command reference](docs/usage.md), [configuration](docs/config.md) and [editor integration](docs/acp.md).
+
+### Compare models
+
+Open the model picker or press `Ctrl+K` (`⌘K` on macOS) and choose **Compare models**. Check the displayed
+connection. The comparison sends two potentially billable requests on the default connection. Each receives only
+your question, without tools, chat history or project files. Each answer is limited to 4,096 output tokens or the
+configured limit if lower. Comparison costs are shown separately from the chat. Spending alerts never stop a run.
+
+### Backups
+
+Wait for active conversations to finish. Choose an unused archive name and a new directory for recovery.
+From the [activated environment](#terminal), run the first command to back up. Use the last two to restore and open it.
+
+```bash
+freehand backup ~/freehand.zip
+freehand backup ~/freehand.zip --restore ~/freehand-recovery
+FREEHAND_HOME="$HOME/freehand-recovery" freehand web
+```
+
+**The ZIP is unencrypted.** Messages, chat logs, images, prompts, profiles and library documents can contain private
+data. The archive excludes the credential store, project files and workspace snapshots. Restore only trusted backups.
+Recovered chats use new working directories. Verify your provider and model before sending a message.
 
 ### Desktop app (beta)
 
-<p align="center">
-  <img src="docs/assets/desktop-demo.webp" width="900" alt="The Freehand desktop app opens with its animated logo. In the textkit project, the request 'Add a word_count function to textkit.py, with tests.' GPT-6-astra reads the code, adds the function and seven tests, runs them, and reports that all 12 tests pass.">
-  <br>
-  <sub>GPT-6-astra in the desktop app, from launch. The model's 22 seconds of work play at 2× speed.</sub>
-</p>
-
-The desktop app is optional. It puts files, changes, Git and a terminal next to the conversation, and shares its
-sessions and settings with the terminal, so a session started in one continues in the other.
-
-Unsigned preview installers (macOS Apple Silicon `.dmg`/`.zip` and Linux `.AppImage`, `.deb` and `.rpm`) are
-available on [GitHub Releases](https://github.com/microsoft/FreeHand/releases). Because signed and notarized macOS
-builds are not published yet, drag **Freehand.app** into **Applications** and clear the quarantine attribute once
-before opening:
+The optional Electron app uses the same interface as the browser. To run this fork on macOS or Linux x64,
+install **Node 22.12 or later** and run these commands from the checkout after [installation](#install).
 
 ```bash
-xattr -cr /Applications/Freehand.app
+cd desktop
+npm ci
+npm start
 ```
 
-Or build it from source (Node 22.12 or later, and `freehand` from [Install](#install)):
+[Desktop builds](desktop/README.md) · [Browser controls](docs/web-ui.md) · [Workbench](docs/workbench.md)
 
-```bash
-git clone https://github.com/microsoft/FreeHand.git && cd FreeHand/desktop
-npm install
-npm run app        # builds desktop/dist/mac-arm64/Freehand.app; `npm start` runs it without building
-```
+<details>
+<summary>Watch the original Freehand desktop demo</summary>
 
-Sign in from the app, or with `freehand login`. More in [desktop/README.md](desktop/README.md),
-[docs/web-ui.md](docs/web-ui.md) and [docs/workbench.md](docs/workbench.md).
+![The agent adds a word count function and tests in the desktop app.](docs/assets/desktop-demo.webp)
 
-## The idea
+</details>
 
-https://github.com/user-attachments/assets/ed6a45ba-9923-444d-b872-0a55e5368f16
+## Models and providers
 
-The Bitter Lesson holds that knowledge built into AI systems helps at first and is eventually outgrown by general
-methods. Mainstream harnesses build in a great deal: prompts prescribe how to approach a task, tool suites and
-timeouts fix how to act, and threshold compaction decides what to remember, all before the model has seen the task.
-For weaker models these presets are a crutch; for frontier models they become a cage. Freehand follows one rule:
-**give the model a shell, its own memory, and a meter, and let it decide everything else.**
+Choose **Settings → Models** or use the [terminal](#terminal). Type `/model` to switch during a chat.
 
-<p align="center">
-  <img src="docs/assets/harness-overview.png" width="900"
-       alt="Mainstream harnesses (Codex, Claude Code, Gemini CLI, DeepSeek Harness, OpenCode, Pi) give the model detailed instructions, 20+ preset tools, runtime reminders and auto-compaction at a fixed threshold. Freehand gives it a runtime description of about 200 words and one bash tool with model-set timeouts, and the model prunes its own history.">
-</p>
+| Provider | Terminal setup |
+| --- | --- |
+| OpenAI | `freehand login` or `freehand login openai` for an API key |
+| Anthropic | `freehand login anthropic` and `freehand --provider anthropic` |
+| GitHub Copilot (experimental) | [Set up the optional SDK](docs/copilot.md) and run `freehand login copilot`. |
+| Amazon Bedrock | `freehand login bedrock` or `freehand login bedrock-openai` |
+| Azure OpenAI and Claude in Microsoft Foundry | `freehand login azure` or `freehand login azure-claude` |
+| Google Vertex AI | `freehand login vertex` or `freehand login vertex-claude` |
+| Compatible Chat Completions endpoints | `freehand --provider openai-chat --api-base <url> --api-key-env <VAR>` |
+| Gateways | [Configure a gateway such as LiteLLM](docs/gateway.md). |
 
-| Decision | Typical harness | Freehand |
-|---|---|---|
-| How to approach the task (strategy) | rules, workflows and reminders in a long system prompt | a purely descriptive runtime prompt, with no rules |
-| What tools to use (execution) | dozens of pre-designed tools | one `bash` tool, from which the model builds what the task needs |
-| How long a command runs (execution) | fixed timeouts and poll intervals | the model sets each command's timeout and can run jobs detached |
-| What stays in context (memory) | automatic compaction at a fixed threshold | the model manages its own context at runtime |
-
-Automatic compaction is still available as an option and is off by default. If you prefer it, turn it on in
-**Settings → Context** or in `config.json`; see [docs/config.md](docs/config.md#optional-context-compaction).
-While it is off, a last-resort fallback summarizes only when the context would no longer fit the model's window, so
-a small model does not end its turn there.
-Its implementation is adapted from [pi](https://github.com/badlogic/pi-mono).
-
-Before the task begins the model sees about 0.35K tokens and one tool. After every turn it also sees its own meter:
-context size, tokens (with the cached share), cost and elapsed time.
-
-The model-facing side stays this small on purpose. The human-facing side is complete: the desktop app (beta), a
-browser interface (`freehand web`) and a terminal interface, with streaming Markdown, interrupt, sessions and resume,
-per-turn undo, model switching, cost and context display, and HTML export.
-[`freehand acp`](docs/acp.md) also exposes the same agent over ACP v1 for editors and other local clients.
+For Vertex AI, run `uv sync --extra vertex` in the checkout and `gcloud auth application-default login` first.
 
 ## Results
 
-Across 11 settings (five benchmarks with GPT-6-astra, Claude Opus 5.5 and Gemini 4 Carbon), Freehand had the highest
-score and the lowest cost in every one, and the shortest mean time per task. Against the first-party harnesses it
-scored 5.1 points higher at 45% lower cost, and it also beat OpenCode, Pi, DeepSeek Harness and the bash-only
-mini-swe-agent. In a controlled side-by-side rerun on the same machines and API endpoints, each of the other harnesses
-took 17–62% longer.
+The [original Freehand study](https://arxiv.org/abs/2612.02442) evaluated Microsoft's implementation.
+The chart and table below report those results. This fork has no separate benchmark results.
+
+<details>
+<summary>Original benchmark results by model and task</summary>
+
+![Original Freehand benchmark averages for score, cost and time.](docs/assets/readme-header-benchmarks.png)
 
 | Benchmark | Model | Freehand (score · cost per task) | First-party harness (score · cost per task) |
 |---|---|---|---|
@@ -184,79 +213,49 @@ took 17–62% longer.
 | AutomationBench | GPT-6-astra | **49.5%** · **$0.61** | Codex 44.8% · $0.89 |
 | | Claude Opus 5.5 | **54.4%** · **$0.19** | Claude Code 47.9% · $0.27 |
 
-With lower-tier models the order reverses. On Terminal-Bench 4 the first-party harness scores higher with GPT-6 Sol
-(Codex 34.9% vs. 29.2%), Claude Sonnet 5.5 (Claude Code 41.6% vs. 34.9%) and DeepSeek V4.1 Flash (DeepSeek Harness
-28.9% vs. 23.8%). Freehand is built for frontier models; with a smaller model, that model's first-party harness may
-serve you better.
+The paper also reports lower scores for Freehand than for the corresponding provider tools on Terminal-Bench 4
+with GPT-6 Sol, Claude Sonnet 5.5 and DeepSeek V4.1 Flash. See the [benchmark guide](docs/benchmarks.md).
 
-The other baselines, ablations and analysis are in the paper; [docs/benchmarks.md](docs/benchmarks.md) shows how to
-run the benchmarks with Freehand.
+</details>
 
-## Models and providers
+## The idea
 
-| Provider | How to sign in |
-|---|---|
-| OpenAI (default) | `freehand login`, with a ChatGPT Plus or Pro plan, or `freehand login openai` with an API key |
-| Anthropic | `freehand login anthropic`, then `freehand --provider anthropic` |
-| GitHub Copilot (experimental) | [Install the optional SDK](docs/copilot.md), then `freehand login copilot` |
-| Amazon Bedrock | `freehand login bedrock` (Claude) or `freehand login bedrock-openai`, with a Bedrock API key and a region |
-| Azure OpenAI, Claude in Microsoft Foundry | `freehand login azure` or `freehand login azure-claude`, with an API key, the resource and the deployment |
-| Google Vertex AI | `pip install 'freehand-ai[vertex]'` and `gcloud auth application-default login`, then `freehand login vertex` (Gemini) or `freehand login vertex-claude`, with the project |
-| Any OpenAI-compatible Chat Completions API | `freehand --provider openai-chat --api-base <url> --api-key-env <VAR>` |
-| A gateway such as LiteLLM, for GPT, Claude and Gemini behind one key | [docs/gateway.md](docs/gateway.md) |
+Freehand gives the model a short description of its environment and one `bash` tool. The model chooses its approach,
+sets command timeouts and decides which parts of its history to keep. After each turn it sees context use, tokens,
+estimated cost and elapsed time. Profiles let you customize the initial instructions for a project.
 
-`/model` switches the model, and the provider with it, in a running session.
+![How the original Freehand runtime handles commands and context.](docs/assets/harness-overview.png)
+
+Optional [automatic compaction](docs/config.md#optional-context-compaction) is off by default. You can turn it on in
+**Settings → Context**. With it off, a fallback summary can still run when the next request would exceed the window.
+The compaction implementation is adapted from [pi](https://github.com/badlogic/pi-mono).
 
 ## Security
 
-Freehand is a local tool that acts with your permissions. It has no sandbox and no approval prompt: you draw the
-boundary around Freehand, and inside it every decision is the model's.
+- Commands can access files, network connections, credentials and environment variables available to your account.
+- Only trust projects you know. Freehand can load `AGENTS.md` and project skills from trusted folders.
+- Prompts and messages go to the selected provider. Leave passwords and API keys out of templates and documents.
+- The local browser URL grants access to your session. Avoid sharing it in issues, logs or screenshots.
 
-- Commands run as you, with your files, network, credentials and environment variables.
-- For code you do not trust, use a container or VM: [docs/container.md](docs/container.md).
-- Repository content is untrusted input. `AGENTS.md` and project skills load only in folders you have trusted.
-- No telemetry. Freehand talks only to the model service and MCP servers you configure (in the web and desktop
-  interfaces, public web links in replies also load site favicons from Google's favicon service; see
-  [docs/security.md](docs/security.md)).
-
-The full model, including undo, local files and the browser interface, is in [docs/security.md](docs/security.md). To
-report a vulnerability, see [SECURITY.md](SECURITY.md).
+[Security model](docs/security.md) · [Container setup](docs/container.md) · [Reporting a problem](SECURITY.md)
 
 ## Development
 
+From the repository root, install the development tools and run a focused check.
+
 ```bash
-git clone https://github.com/microsoft/FreeHand.git && cd FreeHand
-uv sync --extra dev
-uv run pyflakes src tests
-uv run pytest -q
+uv sync --locked --extra dev
+uv run --no-sync pyflakes src tests .github/scripts
+uv run --no-sync pytest -q tests/test_system_prompt.py tests/test_backup.py
 ```
 
-The code layout and the rules for a change are in [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
-
-<!-- agentopt-series:start -->
-## 🧭 AgentOpt Series
-
-Freehand is part of the **AgentOpt** series from Microsoft Research. Each project tackles one part of an agent system: its skills, its training environments, the evaluator that judges it, or the harness it runs in. Projects are listed by release date.
-
-| Project | What it does | Paper | Code | Project page |
-|---|---|---|---|---|
-| SkillLens | Studies what makes model-generated skills useful, from experience to extraction to use | [arXiv](https://arxiv.org/abs/2605.23899) | [Code](https://github.com/microsoft/SkillLens) | [Project page](https://microsoft.github.io/SkillLens/) |
-| SkillOpt | Trains reusable natural-language skills for frozen agents | [arXiv](https://arxiv.org/abs/2605.23904) | [Code](https://github.com/microsoft/SkillOpt) | [Project page](https://microsoft.github.io/SkillOpt/) |
-| Resource2Skill | Distills human tutorials and resources into executable agent skills | [arXiv](https://arxiv.org/abs/2606.29538) | [Code](https://github.com/microsoft/Resource2Skill) | [Project page](https://microsoft.github.io/Resource2Skill/) |
-| EnvOpt | Builds the training environments an agent needs | [arXiv](https://arxiv.org/abs/2611.41901) | [Code](https://github.com/microsoft/EnvOpt) | [Project page](https://microsoft.github.io/EnvOpt/) |
-| EvalOpt | Evolves evaluators for open-ended tasks from human feedback | [arXiv](https://arxiv.org/abs/2612.02431) | [Code](https://github.com/microsoft/EvalOpt) | [Project page](https://microsoft.github.io/EvalOpt/) |
-| **Freehand** (this repo) | An agent harness that leaves the decisions to the model | [arXiv](https://arxiv.org/abs/2612.02442) | [Code](https://github.com/microsoft/FreeHand) | [Project page](https://microsoft.github.io/FreeHand/) |
-
-More AgentOpt projects are on the way. Overview: [AgentOpt series page](https://microsoft.github.io/SkillOpt/agentopt/).
-<!-- agentopt-series:end -->
-
-## Contributing
-
-This project welcomes contributions and suggestions. See [CONTRIBUTING.md](CONTRIBUTING.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) for the code layout and test commands.
 
 ## Citation
 
-If you find Freehand useful in your research, please cite:
+The [original project](https://github.com/microsoft/FreeHand) is part of Microsoft Research's
+[AgentOpt series](https://microsoft.github.io/SkillOpt/agentopt/). If you use Freehand in research, please cite
+its authors.
 
 ```bibtex
 @article{zeng2026freehand,
@@ -273,7 +272,7 @@ If you find Freehand useful in your research, please cite:
 
 This project may contain trademarks or logos for projects, products, or services. Authorized use of Microsoft
 trademarks or logos is subject to and must follow
-[Microsoft's Trademark & Brand Guidelines](https://www.microsoft.com/legal/intellectualproperty/trademarks/usage/general).
+[Microsoft trademark guidelines](https://www.microsoft.com/legal/intellectualproperty/trademarks/usage/general).
 Use of Microsoft trademarks or logos in modified versions of this project must not cause confusion or imply Microsoft
 sponsorship. Any use of third-party trademarks or logos are subject to those third-party's policies.
 

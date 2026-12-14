@@ -13,10 +13,16 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> · <b>Français</b> · <a href="README.es.md">Español</a></p>
-<p align="center"><sub>Ceci est une traduction ; en cas de divergence avec le README anglais, la version anglaise fait foi.</sub></p>
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a> ·
+  <b>Français</b> · <a href="README.es.md">Español</a>
+</p>
 
 # Freehand
+
+> Cette page décrit la version originale de Microsoft. Pour utiliser ce fork, suivez le
+> [guide d’installation de flitherin/FreeHand](README.md#install).
 
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand fait partie de la série AgentOpt**, qui couvre chaque partie d’un système d’agents : [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. Voir la [page de la série AgentOpt](https://microsoft.github.io/SkillOpt/agentopt/).

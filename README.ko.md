@@ -13,10 +13,16 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3A78FF?style=for-the-badge&labelColor=0B0B0C"></a>
 </p>
 
-<p align="center"><a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a></p>
-<p align="center"><sub>이 문서는 번역본이며, 영어 README와 내용이 다를 경우 영어 버전이 우선합니다.</sub></p>
+<p align="center">
+  <a href="README.md">English</a> · <a href="README.ru.md">Русский</a> · <a href="README.zh-CN.md">简体中文</a> ·
+  <a href="README.ja.md">日本語</a> · <b>한국어</b> ·
+  <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a>
+</p>
 
 # Freehand
+
+> 이 문서는 Microsoft의 원본 Freehand를 설명합니다. 이 포크를 설치하려면
+> [flitherin/FreeHand 설치 안내](README.md#install)를 참고하세요.
 
 <!-- agentopt-series-line:start -->
 > 🧭 **Freehand는 AgentOpt 시리즈의 일부입니다**. 이 시리즈는 에이전트 시스템의 각 부분을 다룹니다: [SkillLens](https://microsoft.github.io/SkillLens/) · [SkillOpt](https://microsoft.github.io/SkillOpt/) · [Resource2Skill](https://microsoft.github.io/Resource2Skill/) · [EnvOpt](https://microsoft.github.io/EnvOpt/) · [EvalOpt](https://microsoft.github.io/EvalOpt/) · **Freehand**. 자세한 내용은 [AgentOpt 시리즈 페이지](https://microsoft.github.io/SkillOpt/agentopt/)를 참고하세요.
